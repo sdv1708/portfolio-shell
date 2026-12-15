@@ -23,6 +23,7 @@ export type ProjectStatus =
 export interface ProjectLink {
   label: string;
   url: string;
+  demo?: boolean;
 }
 
 export interface Project {
@@ -57,9 +58,11 @@ export interface Profile {
   preferredName: string;
   headline: string;
   location: string;
+  currentFocus: string;
+  personalProject: string;
   summary: string;
   workAuthorization: string;
-  targetRoles: string[];
+  targetRoles: { title: string; evidence: string; project: string }[];
   contacts: ContactItem[];
   skills: SkillGroup[];
   projects: Project[];
@@ -73,13 +76,45 @@ export const PROFILE: Profile = {
   preferredName: "Sanjay",
   headline: "Applied AI and backend engineer",
   location: "Chicago, IL",
+  currentFocus:
+    "designing a document review tool at Virtual Gold. If AI misreads a field, " +
+    "a reviewer can jump to the original page, correct the value, and rerun the checks.",
+  personalProject: "turning a motorcycle into a café racer.",
   summary:
-    "I build software that helps people check AI-generated answers against their sources. " +
-    "At Virtual Gold, I’m designing a document review workflow that lets reviewers trace " +
-    "each finding to the original page, correct the evidence, and rerun the checks. " +
-    "My other work covers model evaluation, incident analysis, and backend systems.",
+    "I build backend systems that help people check an AI answer against the evidence. " +
+    "At Virtual Gold, I’m designing a document review workflow that uses OCR for routine " +
+    "fields and sends only ambiguous parts of a page to a vision model. " +
+    "When evidence is missing, the rules flag the result as unknown.\n\n" +
+    "At IQVIA, I worked on extracting answers from regulatory documents. At Connyct, " +
+    "I built a recommendation service and tested how well its answers matched the sources it retrieved.\n\n" +
+    "I also built PostMortem AI so on-call engineers can compare possible causes of an outage " +
+    "and inspect the log lines that support or contradict each one.",
   workAuthorization: "US work authorization through OPT",
-  targetRoles: ["Backend Engineer", "Applied AI Engineer", "ML Infrastructure Engineer"],
+  // Order reflects the strength of the examples, not a ranking of job preferences.
+  targetRoles: [
+    {
+      title: "Applied AI Engineer",
+      evidence:
+        "At Connyct, Sanjay shipped a recommendation service that retrieved results with " +
+        "Elasticsearch and used Amazon Bedrock to generate answers. He added checks for " +
+        "relevance, unsupported claims, and latency before release.",
+      project: "Executive Intelligence Copilot",
+    },
+    {
+      title: "Backend Engineer",
+      evidence:
+        "At IQVIA, he built FastAPI services backed by PostgreSQL for roughly 100,000 " +
+        "payment records a month. He also built retry and dead-letter handling for Azure Service Bus.",
+      project: "Concurrent Reservation API",
+    },
+    {
+      title: "ML Infrastructure Engineer",
+      evidence:
+        "His strongest example is model evaluation. In Performance & Quality Lab, he tested " +
+        "when a smaller benchmark could support a release decision and when the full run was necessary.",
+      project: "Performance & Quality Lab",
+    },
+  ],
   contacts: [
     {
       label: "email",
@@ -177,6 +212,7 @@ export const PROFILE: Profile = {
       links: [
         {
           label: "live Performance Studio",
+          demo: true,
           url: "https://ai-model-quality-challenge-rho.vercel.app/",
         },
         {
@@ -225,6 +261,7 @@ export const PROFILE: Profile = {
       links: [
         {
           label: "hosted incident review demo",
+          demo: true,
           url: "https://postmortem-frontend-euyq.onrender.com/incidents",
         },
         {
@@ -371,6 +408,7 @@ export const PROFILE: Profile = {
     {
       name: "Portfolio Shell",
       repo: "github.com/sdv1708/portfolio-shell",
+      links: [{ label: "live portfolio", url: "https://portfolio-shell.dvsanjay9.workers.dev/", demo: true }],
       status: "featured",
       role: "Creator",
       technologies: [
@@ -642,3 +680,14 @@ export const PROFILE: Profile = {
     },
   ],
 };
+
+export function introduction(voice: "first" | "third"): string {
+  const first = voice === "first";
+  const subject = first ? "I’m" : "He’s";
+  const identity = first ? `I’m ${PROFILE.fullName},` : `${PROFILE.fullName} is`;
+  return [
+    `${identity} an ${PROFILE.headline.toLowerCase()} based in ${PROFILE.location}.`,
+    `${subject} ${PROFILE.currentFocus}`,
+    `Outside work, ${first ? "I’m" : "he’s"} ${PROFILE.personalProject}`,
+  ].join("\n\n");
+}

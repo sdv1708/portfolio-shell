@@ -4,7 +4,7 @@
 import type { Terminal } from "./terminal.ts";
 import type { LLM } from "./llm.ts";
 import { isThemeName, themeNames } from "./themes.ts";
-import { PROFILE, type ProjectStatus } from "./profile.ts";
+import { introduction, PROFILE, type ProjectStatus } from "./profile.ts";
 import { workSummary } from "./retrieval.ts";
 import { isWorkHistoryQuestion } from "./faq.ts";
 
@@ -107,8 +107,8 @@ function cmdHelp(term: Terminal): void {
   const rows: [string, string][] = [
     ["ask", "chat about my work"],
     ["profile", "complete profile"],
-    ["whoami", "one-line bio"],
-    ["about", "longer intro"],
+    ["whoami", "a quick introduction"],
+    ["about", "what I build and how I got here"],
     ["skills", "stack"],
     ["projects", "selected work"],
     ["experience", "selected roles"],
@@ -130,16 +130,14 @@ function cmdHelp(term: Terminal): void {
 }
 
 function cmdWhoami(term: Terminal): void {
-  term.println(
-    `${PROFILE.fullName.toLowerCase()}. ${PROFILE.headline.toLowerCase()}. ` +
-      `${PROFILE.location.toLowerCase()}.`,
-  );
+  term.printBlock(introduction("first"), "bio");
 }
 
 function cmdAbout(term: Terminal): void {
   term.printBlock(
-    `${PROFILE.summary} ${PROFILE.workAuthorization}. Looking for ` +
-      `${PROFILE.targetRoles.join(" / ")} roles.`,
+    `${PROFILE.summary}\n\n${PROFILE.workAuthorization}. Looking for ` +
+      `${PROFILE.targetRoles.map(role => role.title).join(" / ")} roles.`,
+    "bio",
   );
 }
 

@@ -220,6 +220,7 @@ body {
   text-transform: uppercase;
 }
 
+.bio,
 .entry {
   max-width: 760px;
   margin: 2px 0 18px;

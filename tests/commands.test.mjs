@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { runShellCommand } from "../src/commands.ts";
+import { directAnswer } from "../src/faq.ts";
+import { PROFILE } from "../src/profile.ts";
 import { applyTheme } from "../src/themes.ts";
 
 test("a listed theme name can be entered as a command", async () => {
@@ -22,4 +24,22 @@ test("a listed theme name can be entered as a command", async () => {
 
 test("theme names are restricted to the displayed palette", () => {
   assert.equal(applyTheme("constructor"), false);
+});
+
+test("whoami, about and chat provide consistent, distinct introductions", async () => {
+  const blocks = [];
+  const ctx = { term: { printBlock: text => blocks.push(text) } };
+  await runShellCommand(ctx, "whoami");
+  await runShellCommand(ctx, "about");
+  const [bio, about] = blocks;
+  assert.ok(bio.startsWith("I’m " + PROFILE.fullName));
+  assert.ok(bio.includes(PROFILE.location));
+  assert.match(bio, /document review tool at Virtual Gold/);
+  assert.match(bio, /café racer/);
+  assert.match(about, /IQVIA.*Connyct/);
+  assert.match(about, /PostMortem AI/);
+  const chat = directAnswer("Who is Sanjay?");
+  assert.ok(chat.startsWith(PROFILE.fullName + " is"));
+  assert.ok(chat.includes(PROFILE.currentFocus));
+  assert.equal(directAnswer("Who is Sanjay working for?"), undefined);
 });

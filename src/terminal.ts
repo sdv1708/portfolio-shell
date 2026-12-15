@@ -1,3 +1,5 @@
+import { PROFILE } from "./profile.ts";
+
 // Custom div-based terminal emulator. No xterm.js.
 //
 // Rendering, native input, command history, and tab completion. Command
@@ -364,11 +366,25 @@ function renderAssistantText(container: HTMLElement, text: string): void {
   container.replaceChildren(fragment);
 }
 
+// Never turn an arbitrary model-generated URL into a clickable link.
+const portfolioLinks = new Set([
+  ...PROFILE.projects.flatMap(p => ["https://" + p.repo, ...(p.links ?? []).map(l => l.url)]),
+  ...PROFILE.contacts.flatMap(c => c.href ? [c.href] : []),
+]);
+
 function appendInlineText(container: HTMLElement, text: string): void {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|https:\/\/[^\s)]+[\w/#])/g);
   for (const part of parts) {
     if (!part) continue;
-    if (part.startsWith("**") && part.endsWith("**")) {
+    if (portfolioLinks.has(part)) {
+      const link = document.createElement("a");
+      link.className = "entry-link";
+      link.href = part;
+      link.textContent = part;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      container.append(link);
+    } else if (part.startsWith("**") && part.endsWith("**")) {
       const strong = document.createElement("strong");
       strong.textContent = part.slice(2, -2);
       container.append(strong);

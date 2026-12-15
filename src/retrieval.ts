@@ -1,3 +1,4 @@
+import { isFitQuestion, roleEvidence } from "./career.ts";
 import { PROFILE, type Project, type Role } from "./profile.ts";
 
 export interface Turn {
@@ -25,6 +26,7 @@ export const normalize = (text: string) =>
   text.toLowerCase().replace(/\br[. ]a[. ]g\b/g, "rag").replace(/\bpostgres\b/g, "postgresql").replace(/[^a-z0-9]+/g, " ").trim();
 
 const PROJECT_ALIASES: Partial<Record<string, string[]>> = {
+  "portfolio-shell": ["this site", "this chatbot", "portfolio chatbot", "this portfolio", "this website", "chatbot"],
   "ai-model-benchmark": [
     "benchmark", "benchmarking",
     "evalscope",
@@ -49,7 +51,7 @@ const PROJECT_ALIASES: Partial<Record<string, string[]>> = {
 const ROLE_ALIASES: Record<string, string[]> = {
   "Virtual Gold": ["virtualgold", "current role", "current job", "current work", "currently working", "works now"],
   "Connyct - CampusAI": ["connyct", "campusai", "campus ai", "internship", "recommendation service", "recommendation system"],
-  "University of Maryland, Community Preservation Trust": ["community preservation trust", "rental portal", "umd job"],
+  "University of Maryland, Community Preservation Trust": ["community preservation trust", "rental portal", "umd job", "umd", "university of maryland"],
   "IQVIA": ["iqvia"],
 };
 
@@ -100,7 +102,7 @@ export const mentionsRag = (q: string) => /\b(rag|retrieval augmented generation
 // The corpus is small. Index whole words once and weight rare terms more
 // heavily so a distinctive technology outranks a generic term like "API".
 const stop = new Set(("a about an and are as at be build built by can could did do does for from " +
-  "give has have he his how i in is it its me more of on or project projects role roles sanjay " +
+  "go done him give has have he his how i in is it its me more of on or project projects role roles sanjay " +
   "full form last previous use tech working now show some tell that the their them there they this to used using was were what when where " +
   "which who with work worked would you your").split(" "));
 const terms = (text: string) => new Set(normalize(text).split(" ").filter(t => t.length > 1 && !stop.has(t)));
@@ -125,15 +127,30 @@ function rank(query: string) {
 
 export function retrieve(question: string, history: Turn[] = []) {
   const q = normalize(question);
-  const current = rank(q);
+  const advice = isFitQuestion(q);
+  const studying = /\b(education|studied|study|degree|major|master|masters|graduation|graduate|graduated)\b/.test(q);
+  const current = rank(q).filter(hit => !(studying && hit.entry.role?.company.includes("University") &&
+    !/\b(work|worked|job|role|build|built)\b/.test(q)));
   const named = current.filter(hit => hit.named);
-  const followUp = /\b(it|its|that|this|there|those|these|them|they|first|second|third|more|else|previous|then)\b|^(and |why|how so|what about|what stack|what tech)/.test(q);
+  const followUp = /\b(it|its|that|this|there|those|these|them|they|first|second|third|more|else|previous|then|which one|exactly|contribute|contributed)\b|^(and |why|how so|what about|what stack|what tech)/.test(q);
   const contextual: Entry[] = [];
   const comparison = /\b(compare|comparison|difference|differs?|versus|vs|unlike)\b/.test(q);
   if ((!named.length || comparison) && followUp && !mentionsRag(q)) {
     for (const turn of history.slice().reverse()) {
       const prior = rank(turn.question);
+      const answer = " " + normalize(turn.answer) + " ";
       const mentions = rank(turn.answer).filter(hit => hit.named);
+      // Ordinals refer to display order, not index order or ranking score.
+      const ordinal = ["first", "second", "third"].findIndex(word => q.split(" ").includes(word));
+      if (ordinal >= 0) {
+        const ordered = mentions.map(({ entry }) => ({
+          entry, pos: answer.indexOf(" " + normalize(entry.project?.name ?? entry.role?.company ?? "") + " "),
+        })).filter(item => item.pos >= 0).sort((a,b) => a.pos - b.pos);
+        if (ordered[ordinal]) {
+          contextual.push(ordered[ordinal].entry);
+          break;
+        }
+      }
       const selected = prior[0]?.named ? prior.filter(hit => hit.named) : mentions.length ? mentions : prior;
       if (!prior[0]?.named && mentionsRag(normalize(turn.question))) {
         contextual.push(...ragExamples);
@@ -154,28 +171,47 @@ export function retrieve(question: string, history: Turn[] = []) {
     hits.push(...ragExamples);
   }
   const focused = named.length > 0 || contextual.length > 0;
-  if (!focused && /\b(current|currently|now|today|latest|present|employer|where does|where is he working|working on|job)\b/.test(q)) {
+  if (advice) sections.push("Role fit and supporting evidence:\n" + roleEvidence);
+  if (!advice && !focused && /\b(current|currently|now|today|latest|present|employer|where does (?:he|sanjay) work|where is he working|working on|job|working for)\b/.test(q)) {
     const employer = entries.find(e => e.role?.dates.endsWith("Present"));
     if (employer) sections.push(employer.text);
   }
-  if (!focused && /\b(about himself|about him|about yourself|about sanjay|background|bio|introduce|summary|who is|who are|profile|overview|tell me about you)\b/.test(q)) {
+  if (!advice && !focused && /\b(about himself|about him|about yourself|about sanjay|background|bio|introduce|summary|who is|who are|profile|overview|tell me about you)\b/.test(q)) {
     sections.push(PROFILE.summary, workSummary);
   }
-  if (/\b(looking for|interested in|target|seeking|available|open to|hire|hiring|opportunities)\b/.test(q)) {
-    sections.push("Interested in: " + PROFILE.targetRoles.join(", "));
+  if (/\b(personal|outside work|outside of work|free time|for fun|hobbies|motorcycle|cafe racer|personal interests)\b/.test(q)) {
+    sections.push("Outside work, Sanjay is " + PROFILE.personalProject);
   }
-  if (/\b(education|college|university|umd|school|studied|degree|master|masters|graduation|graduate|graduated|pes)\b/.test(q)) sections.push(education);
-  if (/\b(contact|email|reach|linkedin|github|hire)\b/.test(q)) sections.push(contact);
+  if (/\b(looking for|interested in|target|seeking|available|open to|hire|hiring|opportunities)\b/.test(q)) {
+    sections.push("Interested in: " + PROFILE.targetRoles.map(role => role.title).join(", "));
+  }
+  if (studying || (!focused && /\b(college|university|umd|school|pes)\b/.test(q))) sections.push(education);
+  if (/\b(contact|email|reach|linkedin|github)\b/.test(q) && !focused) sections.push(contact);
   if (/\b(visa|opt|authorization|authorized|sponsorship|sponsor|work permit)\b/.test(q)) sections.push(PROFILE.workAuthorization);
-  if (/\b(skills?|stack|technologies|languages|tools)\b/.test(q) && !contextual.length && !named.length) sections.push(skills);
-  if (/\b(experience|career|jobs?|roles?|employers?|employment|history|worked|previously|before)\b/.test(q) && !named.length) sections.push(workSummary);
-  if (/\b(projects?|built|portfolio)\b/.test(q) && !focused && !mentionsRag(q)) sections.push("Portfolio projects:\n" + projectSummary);
+  if (!focused && !advice && !/\bprojects?\b/.test(q) &&
+      (/\b(skills?|stack|technologies|languages|tools)\b/.test(q) ||
+       (!hits.length && PROFILE.skills.some(s => s.items.some(item => (" " + q + " ").includes(" " + normalize(item) + " ")))))) {
+    sections.push(skills);
+  }
+  if (/\b(before|after|prior to|previously|preceded|timeline|earlier)\b/.test(q) ||
+      (!advice && !focused && /\b(experience|career|jobs?|roles?|employers?|employment|history|worked)\b/.test(q))) {
+    sections.push("Employment timeline:\n" + workSummary);
+  }
+  if (/\b(projects?|built|portfolio)\b/.test(q) && !focused && !mentionsRag(q)) {
+    const catalog = PROFILE.projects.filter(p => {
+      if (/\b(machine learning|ml)\b/.test(q)) return p.technologies.some(t => ["PyTorch", "Scikit-learn", "EvalScope"].includes(t));
+      if (/\b(backend|back end)\b/.test(q)) return p.technologies.some(t => ["FastAPI", "PostgreSQL", "Write-Ahead Logging"].includes(t));
+      return true;
+    });
+    sections.push("Portfolio projects:\n" + catalog.map(p =>
+      `- ${p.name} [${p.status}] ${p.role ?? ""} — ${p.description}`).join("\n"));
+  }
   const matches = [...new Set(hits)];
   return {
     matches,
     focused,
     // A newly named subject starts a fresh topic unless this is a comparison.
-    newTopic: named.length > 0 && !followUp && !comparison,
+    newTopic: (named.length > 0 || advice) && !followUp && !comparison,
     evidence: [...sections, ...matches.map(entry => entry.text)].join("\n\n").slice(0, 6500),
   };
 }
