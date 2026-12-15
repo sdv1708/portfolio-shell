@@ -4,7 +4,7 @@ import test from "node:test";
 import { answerFromFaq, isWorkHistoryQuestion } from "../src/faq.ts";
 import { LLM } from "../src/llm.ts";
 import { PROFILE } from "../src/profile.ts";
-import { SYSTEM_PROMPT } from "../src/system-prompt.ts";
+import { chatMessages } from "../src/system-prompt.ts";
 
 test("Workers AI HTTP errors are not disguised as generated answers", async () => {
   const originalFetch = globalThis.fetch;
@@ -204,7 +204,7 @@ test("work facts distinguish IQVIA platform reach from extraction accuracy", () 
   const virtualGold = PROFILE.experience.find((role) => role.company === "Virtual Gold");
   assert.equal(virtualGold?.dates, "Aug 2026 - Present");
   assert.match(answerFromFaq("current role"), /Aug 2026 - Present/);
-  assert.match(SYSTEM_PROMPT, /Aug 2026 - Present/);
+  assert.match(chatMessages("current role", [])[0].content, /Aug 2026 - Present/);
 
   const iqvia = PROFILE.experience.find((role) => role.company.startsWith("IQVIA"));
   assert.match(iqvia?.context ?? "", /350K\+ regulatory documents across 110\+/);
@@ -217,5 +217,5 @@ test("the primary email reaches the canonical profile and LLM prompt", () => {
   const primaryEmail = "reach.sdv1708@gmail.com";
 
   assert.ok(PROFILE.contacts.some((contact) => contact.value === primaryEmail));
-  assert.match(SYSTEM_PROMPT, new RegExp(primaryEmail.replace(".", "\\.")));
+  assert.match(chatMessages("contact", [])[0].content, new RegExp(primaryEmail.replace(".", "\\.")));
 });

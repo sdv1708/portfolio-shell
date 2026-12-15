@@ -73,7 +73,7 @@ const entries: Entry[] = [
   ...PROFILE.experience.map(role => ({
     role,
     aliases: [role.company, ...(ROLE_ALIASES[role.company] ?? [])],
-    text: [`${role.company} — ${role.title} (${role.dates}, ${role.location})`,
+    text: [`Employment: ${role.company} — ${role.title} (${role.dates}, ${role.location})`,
       role.context, ...role.achievements].filter(Boolean).join(" "),
   })),
   ...PROFILE.projects.map(project => {
@@ -81,7 +81,7 @@ const entries: Entry[] = [
     return {
       project,
       aliases: [project.name, slug, ...(PROJECT_ALIASES[slug] ?? [])],
-      text: [`${project.name} [${project.status}] ${project.role ?? ""}`, project.description,
+      text: [`Portfolio project: ${project.name} [${project.status}] ${project.role ?? ""}`, project.description,
         project.technologies.join(", "), ...project.highlights, "https://" + project.repo,
         ...(project.links ?? []).map(link => link.label + " " + link.url)].join("\n"),
     };
@@ -129,7 +129,8 @@ export function retrieve(question: string, history: Turn[] = []) {
   const named = current.filter(hit => hit.named);
   const followUp = /\b(it|its|that|this|there|those|these|them|they|first|second|third|more|else|previous|then)\b|^(and |why|how so|what about|what stack|what tech)/.test(q);
   const contextual: Entry[] = [];
-  if (!named.length && followUp && !mentionsRag(q)) {
+  const comparison = /\b(compare|comparison|difference|differs?|versus|vs|unlike)\b/.test(q);
+  if ((!named.length || comparison) && followUp && !mentionsRag(q)) {
     for (const turn of history.slice().reverse()) {
       const prior = rank(turn.question);
       const mentions = rank(turn.answer).filter(hit => hit.named);
@@ -152,17 +153,29 @@ export function retrieve(question: string, history: Turn[] = []) {
     sections.push(RAG_DEFINITION);
     hits.push(...ragExamples);
   }
-  if (/\b(current|currently|now|today|latest|present)\b/.test(q) && !named.length) sections.push(entries[0].text);
+  const focused = named.length > 0 || contextual.length > 0;
+  if (!focused && /\b(current|currently|now|today|latest|present|employer|where does|where is he working|working on|job)\b/.test(q)) {
+    const employer = entries.find(e => e.role?.dates.endsWith("Present"));
+    if (employer) sections.push(employer.text);
+  }
+  if (!focused && /\b(about himself|about him|about yourself|about sanjay|background|bio|introduce|summary|who is|who are|profile|overview|tell me about you)\b/.test(q)) {
+    sections.push(PROFILE.summary, workSummary);
+  }
+  if (/\b(looking for|interested in|target|seeking|available|open to|hire|hiring|opportunities)\b/.test(q)) {
+    sections.push("Interested in: " + PROFILE.targetRoles.join(", "));
+  }
   if (/\b(education|college|university|umd|school|studied|degree|master|masters|graduation|graduate|graduated|pes)\b/.test(q)) sections.push(education);
   if (/\b(contact|email|reach|linkedin|github|hire)\b/.test(q)) sections.push(contact);
   if (/\b(visa|opt|authorization|authorized|sponsorship|sponsor|work permit)\b/.test(q)) sections.push(PROFILE.workAuthorization);
   if (/\b(skills?|stack|technologies|languages|tools)\b/.test(q) && !contextual.length && !named.length) sections.push(skills);
   if (/\b(experience|career|jobs?|roles?|employers?|employment|history|worked|previously|before)\b/.test(q) && !named.length) sections.push(workSummary);
-  if (/\b(projects?|built|portfolio)\b/.test(q) && !named.length && !contextual.length && !mentionsRag(q)) sections.push(projectSummary);
+  if (/\b(projects?|built|portfolio)\b/.test(q) && !focused && !mentionsRag(q)) sections.push("Portfolio projects:\n" + projectSummary);
   const matches = [...new Set(hits)];
   return {
     matches,
-    focused: named.length > 0 || contextual.length > 0,
+    focused,
+    // A newly named subject starts a fresh topic unless this is a comparison.
+    newTopic: named.length > 0 && !followUp && !comparison,
     evidence: [...sections, ...matches.map(entry => entry.text)].join("\n\n").slice(0, 6500),
   };
 }

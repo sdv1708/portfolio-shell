@@ -59,7 +59,7 @@ test("the Worker bounds history and ignores instructions masquerading as roles",
   assert.equal(turns[0].question.length, 400);
   assert.equal(turns[0].answer.length, 700);
   let call;
-  const res = await worker.fetch(request("Tell me about the reservation API", history), {
+  const res = await worker.fetch(request("Tell me about PostgreSQL and Stripe", history), {
     AI: { run: async (model, params) => {
       call = { model, ...params };
       return new Response("data: [DONE]").body;
@@ -129,4 +129,17 @@ test("empty context never invents a previous conversation", () => {
   const q = "What was the last project we talked about?";
   assert.match(directAnswer(q, []), /no earlier conversation/);
   assert.equal(directAnswer(q, [{ question: "Copilot", answer: "It produces briefs" }]), undefined);
+});
+
+test("project evidence excludes unrelated employers and comparisons retain both subjects", () => {
+  const question = "What was the main challenge in the Concurrent Reservation API?";
+  const history = [{ question: "Where is he working?", answer: "Virtual Gold" }];
+  const messages = chatMessages(question, history);
+  assert.match(messages[0].content, /PostgreSQL/);
+  assert.doesNotMatch(JSON.stringify(messages), /Virtual Gold/);
+  const previous = [{ question, answer: "Booking concurrency." }];
+  const comparison = chatMessages("What's the difference between that and Supply OS?", previous);
+  assert.match(comparison[0].content, /PostgreSQL/);
+  assert.match(comparison[0].content, /planner/);
+  assert.match(chatMessages("Where does he work?", [])[0].content, /Virtual Gold/);
 });
