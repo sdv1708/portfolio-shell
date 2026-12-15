@@ -31,7 +31,7 @@ test("follow-ups resolve a recommendation and its code example", () => {
     return answer;
   };
   ask("what roles is he suitable for ?");
-  assert.match(ask("Which one is the strongest and why?"), /Applied AI Engineer.*Elasticsearch/);
+  assert.match(ask("Which one is the strongest and why?"), /Applied AI Engineer.*Connyct.*Virtual Gold/);
   assert.match(ask("Which project should I look at for that?"), /Executive Intelligence Copilot/);
   assert.match(ask("Why should we hire him for backend?"), /IQVIA.*FastAPI/);
   assert.match(ask("What project demonstrates that?"), /Concurrent Reservation API/);
@@ -94,4 +94,22 @@ test("all role recommendations point to real projects in the portfolio", () => {
   for (const role of PROFILE.targetRoles) {
     assert.ok(PROFILE.projects.some(p => p.name === role.project), role.project);
   }
+});
+
+test("technology questions do not merge unrelated systems at the same employer", () => {
+  const postgres = directAnswer("What did he do with Postgres?");
+  assert.match(postgres, /IQVIA.*payment records/);
+  assert.match(postgres, /Concurrent Reservation API.*locks/);
+  assert.doesNotMatch(postgres, /regulatory|Elasticsearch/i);
+  const es = directAnswer("How did he use Elasticsearch at IQVIA?");
+  assert.match(es, /search and export/);
+  assert.doesNotMatch(es, /payment records|Bedrock/);
+});
+
+test("measured results retain qualifiers and exclude employer platform totals", () => {
+  const impact = directAnswer("What measurable impact did he have at IQVIA?");
+  assert.match(impact, /approximately 55% to 95%/);
+  assert.match(impact, /30% of tested documents/);
+  assert.match(impact, /Observed throughput reached/);
+  assert.doesNotMatch(impact, /350K|increased throughput/);
 });

@@ -2,7 +2,7 @@ import { careerAnswer, experienceDuration } from "./career.ts";
 import { MODEL_NAME } from "./system-prompt.ts";
 import { introduction, PROFILE } from "./profile.ts";
 import {
-  contact, education, normalize, projectSummary, RAG_DEFINITION,
+  contact, education, evidenceAnswer, normalize, projectSummary, RAG_DEFINITION,
   mentionsRag, ragUsage, retrieve, skills, workSummary, type Turn,
 } from "./retrieval.ts";
 
@@ -89,6 +89,8 @@ export function directAnswer(question: string, history: Turn[] = []): string | u
   const known = personalFacts(q) ?? projectAvailability(q, history) ??
     careerAnswer(q, previous && normalize(previous.question), previous && normalize(previous.answer));
   if (known) return known;
+  const facts = evidenceAnswer(q, history);
+  if (facts) return facts;
   if (/\b(years? of (?:professional |work |total )?experience|total (?:work )?experience|how long has he (?:been working|worked))\b/.test(q) &&
       !/\b(with|in|at|using|as|since)\b/.test(q)) return experienceDuration();
   if (/^(hi|hello|hey)( there)?$/.test(q)) {

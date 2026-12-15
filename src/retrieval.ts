@@ -215,3 +215,43 @@ export function retrieve(question: string, history: Turn[] = []) {
     evidence: [...sections, ...matches.map(entry => entry.text)].join("\n\n").slice(0, 6500),
   };
 }
+
+const technologies = [...new Set([
+  ...PROFILE.skills.flatMap(s => s.items),
+  ...PROFILE.projects.flatMap(p => p.technologies),
+])].filter(name => !/^(RAG|LLMs|LLM Evaluation|Retrieval-Augmented Generation \(RAG\))$/.test(name));
+
+const contains = (text: string, phrase: string) =>
+  (" " + normalize(text) + " ").includes(" " + normalize(phrase) + " ");
+
+// Preserve the scope and qualifiers of a specific achievement. Supplying an
+// entire role to a model can accidentally join tools from unrelated systems.
+export function evidenceAnswer(q: string, history: Turn[]): string | undefined {
+  if (/\b(compare|versus|vs|difference|why|how long|years|would|recommend|explain|define|stand for)\b/.test(q)) return;
+  const metrics = /\b(measurable|metrics|quantify|impact|throughput|accuracy|numbers)\b/.test(q);
+  const tech = technologies.filter(t => contains(q, t));
+  const usage = /\b(use|uses|used|experience|done with|do with|worked with|projects|examples|built with)\b/.test(q);
+  if (!metrics && (!usage || tech.length !== 1)) return;
+  const { matches, focused } = retrieve(q, history);
+  if (metrics && (!focused || matches.length !== 1)) return;
+  const sources = focused ? matches : entries;
+  const lines: string[] = [];
+  const stackOnly: string[] = [];
+  for (const { role, project } of sources) {
+    const name = role?.company ?? project?.name;
+    const facts = role?.achievements ?? project?.highlights ?? [];
+    if (metrics) {
+      const metric = q.match(/\b(throughput|accuracy)\b/)?.[0];
+      const results = facts.filter(f => metric ? contains(f, metric) : /%|\b\d+[KM]?\b|latency|throughput|offline replay/i.test(f));
+      if (!results.length) return;
+      return name + "\n\n" + results.map(f => "- " + f).join("\n");
+    }
+    if (/\bprojects\b/.test(q) && !focused && role) continue;
+    const fact = facts.find(f => contains(f, tech[0]));
+    if (fact) lines.push(`- ${name} — ${fact}`);
+    else if (project?.technologies.includes(tech[0])) stackOnly.push(project.name);
+  }
+  if (stackOnly.length) lines.push(`- ${stackOnly.join(", ")}: ${tech[0]} is listed in the tech stack.`);
+  if (!lines.length) return;
+  return lines.slice(0, 4).join("\n");
+}

@@ -45,6 +45,12 @@ export function careerAnswer(q: string, previous?: string, answer?: string): str
   }
   if (followUp && /\b(first|second|third|strongest|best|which one)\b|^why$/.test(q)) {
     const role = roles[q.includes("second") ? 1 : q.includes("third") ? 2 : 0];
+    if (role === roles[0]) {
+      return "Applied AI Engineer stands out because Sanjay has worked on both sides of reliability. " +
+        "At Connyct he tested whether answers matched the retrieved evidence. At Virtual Gold he’s designing " +
+        "a workflow that lets reviewers correct the source data and rerun checks. A project to explore is " +
+        role.project + ".";
+    }
     return `${role.title} stands out. ${role.evidence}\n\nA project to explore is ${role.project}.`;
   }
   if (opportunities.test(q) && /\b(looking for|open to|seeking|targeting|interested in)\b/.test(q)) {
