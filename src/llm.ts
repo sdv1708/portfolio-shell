@@ -1,16 +1,17 @@
 // On-device / edge LLM layer with a graceful cascade:
 //
-//   1. Gemini Nano   — Chrome Prompt API, on-device, zero download (auto)
-//   2. Workers AI     — Cloudflare edge inference, instant, no download (auto)
-//   3. Canned Q&A     — offline string matching, last resort (auto)
+//   1. Workers AI     — Cloudflare edge inference
+//   2. Gemini Nano    — already available on-device
+//   3. Profile search — offline answers
 //   4. WebLLM         — fully-local in-browser model, ~0.9GB (opt-in only)
 //
 // detect() picks the best automatic backend. WebLLM is never automatic — it
 // is enabled explicitly via enableWebLLM() so a visitor never waits on a
 // multi-hundred-MB download they didn't ask for.
 
-import { SYSTEM_PROMPT } from "./system-prompt.ts";
-import { answerFromFaq } from "./faq.ts";
+import { chatMessages, MODEL_NAME } from "./system-prompt.ts";
+import { recentTurns, type Turn } from "./retrieval.ts";
+import { answerFromFaq, directAnswer } from "./faq.ts";
 
 export type BackendKind = "gemini-nano" | "workers-ai" | "webllm" | "canned";
 
@@ -52,8 +53,8 @@ const BACKENDS: Record<BackendKind, BackendInfo> = {
   },
   "workers-ai": {
     kind: "workers-ai",
-    label: "ready. backend: Cloudflare Workers AI (Llama 3.2, edge)",
-    modelLabel: "Cloudflare Workers AI (Llama-3.2-3B-Instruct)",
+    label: `ready. backend: Cloudflare Workers AI (${MODEL_NAME}, edge)`,
+    modelLabel: `Cloudflare Workers AI (${MODEL_NAME})`,
     titleTag: "workers ai",
   },
   webllm: {
@@ -72,6 +73,7 @@ const BACKENDS: Record<BackendKind, BackendInfo> = {
 
 // Minimal structural typing for the experimental Chrome Prompt API.
 interface PromptSession {
+  destroy?(): void;
   promptStreaming(
     input: string,
     options?: { signal: AbortSignal },
@@ -88,9 +90,8 @@ function getLanguageModel(): LanguageModelStatic | undefined {
 
 export class LLM {
   private backend: BackendInfo = BACKENDS.canned;
-  private geminiSession: PromptSession | null = null;
+  private turns: Turn[] = [];
   private webllmEngine: any = null;
-  private initialized = false;
   private detection?: Promise<BackendInfo>;
 
   getBackend(): BackendInfo {
@@ -99,7 +100,6 @@ export class LLM {
 
   useCannedFallback(): BackendInfo {
     this.backend = BACKENDS.canned;
-    this.initialized = false;
     this.detection = undefined;
     return this.backend;
   }
@@ -118,7 +118,12 @@ export class LLM {
   }
 
   private async detectAutomaticBackend(): Promise<BackendInfo> {
-    // 1. Chrome Prompt API (Gemini Nano)
+    if (await this.probeWorkersAI()) {
+      this.backend = BACKENDS["workers-ai"];
+      return this.backend;
+    }
+
+    // Use an installed on-device model when the Worker is unavailable.
     const lm = getLanguageModel();
     if (lm) {
       try {
@@ -134,13 +139,7 @@ export class LLM {
       }
     }
 
-    // 2. Cloudflare Workers AI (only if our edge endpoint answers)
-    if (await this.probeWorkersAI()) {
-      this.backend = BACKENDS["workers-ai"];
-      return this.backend;
-    }
-
-    // 3. Offline canned Q&A
+    // Offline profile search
     this.backend = BACKENDS.canned;
     return this.backend;
   }
@@ -160,25 +159,24 @@ export class LLM {
     }
   }
 
-  // Lazily prepare the active automatic backend. Only Gemini Nano needs setup;
-  // Workers AI and canned are stateless.
   async init(): Promise<void> {
+    if (this.backend.kind === "webllm") return;
+    if (this.backend.kind === "canned") this.detection = undefined;
     await this.detect();
-    if (this.initialized) return;
-    if (this.backend.kind === "gemini-nano") {
-      const controller = new AbortController();
-      try {
-        const lm = getLanguageModel();
-        if (!lm) throw new Error("Prompt API unavailable");
-        this.geminiSession = await withDeadline(lm.create({
-          initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }],
-          signal: controller.signal,
-        }), 5000, () => controller.abort());
-      } catch {
-        this.backend = await this.probeWorkersAI() ? BACKENDS["workers-ai"] : BACKENDS.canned;
-      }
-    }
-    this.initialized = true;
+  }
+
+  resetChat(): void {
+    this.turns = [];
+  }
+
+  remember(question: string, answer: string): void {
+    this.turns = recentTurns([...this.turns, { question, answer }]);
+  }
+
+  async *offline(question: string): AsyncGenerator<string> {
+    const answer = answerFromFaq(question, this.turns);
+    yield answer;
+    this.remember(question, answer);
   }
 
   // Opt-in: download + run a fully-local model in the browser. Hardened
@@ -230,8 +228,8 @@ export class LLM {
           appConfig,
           initProgressCallback,
         });
+        this.resetChat();
         this.backend = BACKENDS.webllm;
-        this.initialized = true;
         return;
       } catch (e) {
         lastErr = e;
@@ -248,8 +246,9 @@ export class LLM {
   // Stream a response, yielding incremental text deltas.
   async *stream(userText: string, signal?: AbortSignal): AsyncGenerator<string> {
     signal?.throwIfAborted();
-    if (this.backend.kind === "canned") {
-      yield answerFromFaq(userText);
+    userText = userText.slice(0, 2000);
+    if (this.backend.kind === "canned" || directAnswer(userText)) {
+      yield* this.offline(userText);
       return;
     }
 
@@ -262,12 +261,13 @@ export class LLM {
 
     const source = this.liveStream(userText, controller.signal);
     try {
-      let answered = false;
+      let answer = "";
       for await (const chunk of interruptible(source, controller.signal)) {
-        if (chunk.trim()) answered = true;
+        answer += chunk;
         yield chunk;
       }
-      if (!answered) throw new Error("The live model returned an empty answer.");
+      if (!answer.trim()) throw new Error("The live model returned an empty answer.");
+      this.remember(userText, answer);
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener("abort", cancel);
@@ -288,18 +288,20 @@ export class LLM {
   }
 
   private async *streamGemini(userText: string, signal: AbortSignal): AsyncGenerator<string> {
-    if (!this.geminiSession) throw new Error("session not initialized");
-    const out = this.geminiSession.promptStreaming(userText, { signal });
-    let prev = "";
-    for await (const chunk of asyncIterable(out)) {
-      // The Prompt API has shipped both cumulative and delta streams; normalize.
-      if (prev.length > 0 && chunk.startsWith(prev)) {
-        yield chunk.slice(prev.length);
-        prev = chunk;
-      } else {
-        yield chunk;
-        prev += chunk;
+    const lm = getLanguageModel();
+    if (!lm) throw new Error("Prompt API unavailable");
+    // One session per turn prevents hidden history surviving /clear.
+    const messages = chatMessages(userText, this.turns);
+    const session = await lm.create({ initialPrompts: messages.slice(0, -1), signal });
+    try {
+      let prev = "";
+      for await (const chunk of asyncIterable(session.promptStreaming(userText, { signal }))) {
+        const delta = prev && chunk.startsWith(prev) ? chunk.slice(prev.length) : chunk;
+        prev += delta;
+        yield delta;
       }
+    } finally {
+      session.destroy?.();
     }
   }
 
@@ -309,7 +311,7 @@ export class LLM {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: userText }),
+        body: JSON.stringify({ message: userText, history: this.turns }),
         signal,
       });
       status = res.status;
@@ -334,10 +336,7 @@ export class LLM {
       const completion = await this.webllmEngine.chat.completions.create({
         stream: true,
         max_tokens: 320,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userText },
-        ],
+        messages: chatMessages(userText, this.turns),
       });
       for await (const chunk of completion) {
         signal.throwIfAborted();
@@ -419,12 +418,12 @@ async function* parseSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<strin
         if (!trimmed.startsWith("data:")) continue;
         const payload = trimmed.slice(5).trim();
         if (payload === "[DONE]") return;
-        try {
-          const json = JSON.parse(payload) as { response?: unknown };
-          if (typeof json.response === "string") yield json.response;
-        } catch {
-          /* Ignore malformed events. A wholly empty stream triggers fallback. */
-        }
+        const json = JSON.parse(payload);
+        if (json.error || json.success === false) throw new Error("Inference interrupted");
+        const choice = json.choices?.[0];
+        if (choice?.finish_reason === "length") throw new Error("Response truncated");
+        const delta = choice?.delta?.content ?? json.response;
+        if (typeof delta === "string") yield delta;
       }
       if (done) return;
     }

@@ -5,6 +5,7 @@ import type { Terminal } from "./terminal.ts";
 import type { LLM } from "./llm.ts";
 import { isThemeName, themeNames } from "./themes.ts";
 import { PROFILE, type ProjectStatus } from "./profile.ts";
+import { workSummary } from "./retrieval.ts";
 import { isWorkHistoryQuestion } from "./faq.ts";
 
 export interface Ctx {
@@ -383,7 +384,8 @@ function printChatHelp(ctx: Ctx): void {
   const { term, llm } = ctx;
   const commands = chatCommands(llm);
   const lines = [
-    "  ask anything about DV's work, projects, or background.",
+    "  Ask about Sanjay’s work or projects. Try “How did he use RAG?”",
+    "  /clear starts a new conversation.",
     `  commands: ${commands.join(" · ")}`,
   ];
   if (commands.includes("/local")) {
@@ -400,7 +402,7 @@ function printChatHelp(ctx: Ctx): void {
 export async function enterChat(ctx: Ctx): Promise<void> {
   const { term, llm } = ctx;
 
-  printArrow(term, "detecting on-device LLM capabilities...");
+  printArrow(term, "checking chat availability...");
 
   term.setBusy(true);
   try {
@@ -423,6 +425,7 @@ export async function enterChat(ctx: Ctx): Promise<void> {
 
 function exitChat(ctx: Ctx): void {
   const { term } = ctx;
+  ctx.llm.resetChat();
   term.mode = "shell";
   term.setPrompt("$");
 }
@@ -489,6 +492,7 @@ export async function runChatInput(ctx: Ctx, input: string): Promise<void> {
     if (cmd === "exit" || cmd === "quit") {
       exitChat(ctx);
     } else if (cmd === "clear") {
+      llm.resetChat();
       term.clear();
     } else if (cmd === "model") {
       term.println(llm.getBackend().modelLabel);
@@ -506,6 +510,7 @@ export async function runChatInput(ctx: Ctx, input: string): Promise<void> {
 
   if (isWorkHistoryQuestion(input)) {
     cmdExperience(term);
+    llm.remember(input, workSummary);
     return;
   }
 
@@ -517,10 +522,8 @@ export async function runChatInput(ctx: Ctx, input: string): Promise<void> {
     if (reply.signal.aborted) {
       term.println("Response stopped.", "dim");
     } else if (llm.getBackend().kind !== "canned") {
-      const backend = llm.useCannedFallback();
-      ctx.updateBackendTag(backend.titleTag);
-      term.println("Live AI is unavailable. Showing an offline profile answer.", "dim");
-      await term.streamLine(llm.stream(input), {
+      term.println("Live answer interrupted. Showing profile information for this turn.", "dim");
+      await term.streamLine(llm.offline(input), {
         text: "offline >",
         cls: "dim",
       });

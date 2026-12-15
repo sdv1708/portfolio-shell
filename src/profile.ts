@@ -68,28 +68,28 @@ export interface Profile {
 }
 
 export const PROFILE: Profile = {
-  updatedAt: "2026-11-26",
+  updatedAt: "2026-12-14",
   fullName: "Sanjay Dari Veerabasappa",
   preferredName: "Sanjay",
-  headline: "Backend + AI engineer",
+  headline: "Applied AI and backend engineer",
   location: "Chicago, IL",
   summary:
-    "Backend and AI engineer building hybrid model routing and financial research " +
-    "workflows at Virtual Gold. Experienced in production RAG, LLM evaluation, document " +
-    "intelligence, event-driven services, and data-intensive APIs across AWS, Azure, and " +
-    "hybrid on-premises/cloud environments.",
+    "I build software that helps people check AI-generated answers against their sources. " +
+    "At Virtual Gold, I’m designing a document review workflow that lets reviewers trace " +
+    "each finding to the original page, correct the evidence, and rerun the checks. " +
+    "My other work covers model evaluation, incident analysis, and backend systems.",
   workAuthorization: "US work authorization through OPT",
-  targetRoles: ["Backend Engineer", "AI Engineer"],
+  targetRoles: ["Backend Engineer", "Applied AI Engineer", "ML Infrastructure Engineer"],
   contacts: [
     {
       label: "email",
-      value: "sanjaydv@umd.edu",
-      href: "mailto:sanjaydv@umd.edu",
+      value: "reach.sdv1708@gmail.com",
+      href: "mailto:reach.sdv1708@gmail.com",
     },
     {
       label: "email (alt)",
-      value: "reach.sdv1708@gmail.com",
-      href: "mailto:reach.sdv1708@gmail.com",
+      value: "sanjaydv@umd.edu",
+      href: "mailto:sanjaydv@umd.edu",
     },
     {
       label: "linkedin",
@@ -109,6 +109,7 @@ export const PROFILE: Profile = {
       items: [
         "Python",
         "Java",
+        "TypeScript",
         "SQL",
         "PostgreSQL",
         "MySQL",
@@ -132,7 +133,9 @@ export const PROFILE: Profile = {
       label: "ml / ai",
       items: [
         "LLMs",
-        "RAG",
+        "Retrieval-Augmented Generation (RAG)",
+        "OCR",
+        "FAISS",
         "LangChain",
         "LangGraph",
         "PyTorch",
@@ -202,7 +205,7 @@ export const PROFILE: Profile = {
           "latency, context, and cost. Analyzed 77 workbooks across 11 anonymous models.",
         "Replayed a frozen two-stage policy on 28 public LiveCodeBench models. A 63-of-315 " +
           "question probe with full-set fallback averaged 43.3% of estimated full-run tokens " +
-          "across 61 thresholds.",
+          "across 61 thresholds. Of 1,708,000 replayed decisions, 601 differed from the full-set result.",
         "In a 1,055-question follow-up at a 0.70 threshold, the 211-question probe made " +
           "82.7% of decisions on its own. With fallback, the policy used 33.8% of the questions " +
           "on average and made one wrong decision in 28,000 offline decisions.",
@@ -215,11 +218,15 @@ export const PROFILE: Profile = {
       ],
     },
     {
-      name: "Postmortem Agent",
+      name: "PostMortem AI",
       repo: "github.com/sdv1708/postmortem",
       status: "featured",
       role: "Creator",
       links: [
+        {
+          label: "hosted incident review demo",
+          url: "https://postmortem-frontend-euyq.onrender.com/incidents",
+        },
         {
           label: "multi-pass evaluation and baseline",
           url: "https://github.com/sdv1708/postmortem/pull/52",
@@ -246,11 +253,9 @@ export const PROFILE: Profile = {
           "as assumptions.",
         "A separate falsifier challenges candidate causes with counterevidence and gaps. " +
           "A human finalizes the conclusion and can later append a superseding one.",
-        "Compared multi-pass reasoning with a builder-only baseline. On the recorded " +
-          "deploy-ambiguity fixture, multi-pass passed all 13 checks in 10 recorded calls. " +
-          "The five-call baseline missed challenge and counterevidence coverage.",
-        "Reordered the falsifier prompt to reuse an evidence prefix. A live tuning run " +
-          "recorded 2,304 cached falsifier tokens, up from zero in the baseline run.",
+        "In offline replay, the multi-pass pipeline passed all checks on four synthetic " +
+          "incidents. The builder alone passed one. Three cases explicitly required challenges, " +
+          "and both versions declined to assign a cause when evidence was sparse.",
       ],
     },
     {
@@ -333,7 +338,7 @@ export const PROFILE: Profile = {
           url: "https://github.com/sdv1708/concurrent-reservation/pull/1",
         },
         {
-          label: "passing PostgreSQL CI run",
+          label: "PostgreSQL concurrency tests",
           url: "https://github.com/sdv1708/concurrent-reservation/actions/runs/44661911551",
         },
         {
@@ -358,10 +363,8 @@ export const PROFILE: Profile = {
           "and the hold and booking commit together.",
         "Locks the booking row during Stripe confirmation so duplicate deliveries cannot " +
           "book rooms twice. Added a dry-run, idempotent repair for legacy checkout-night counts.",
-        "Verified the last-room race and concurrent repair against PostgreSQL 16 in a passing " +
-          "workflow on the open CI PR.",
-        "A separate open PR adds expired-hold release and late Stripe payment handling. " +
-          "The merged API includes role-based access, inventory management, and dynamic pricing.",
+        "Tested two guests competing for the last room on PostgreSQL 16. Automatic hold " +
+          "expiry and late payment handling are proposed in a separate pull request.",
       ],
     },
     {
@@ -383,8 +386,8 @@ export const PROFILE: Profile = {
       highlights: [
         "Implements terminal input, cursor rendering, command history, tab completion, themes, " +
           "streaming output, and selectable terminal content without xterm.js.",
-        "Selects Gemini Nano when available, otherwise Cloudflare Workers AI, with offline " +
-          "profile Q&A as the final automatic fallback.",
+        "Retrieves relevant profile entries for each question and keeps recent turns in " +
+          "memory for follow-ups. Uses Cloudflare Workers AI, Gemini Nano, or offline answers.",
         "Offers an explicit WebLLM mode for visitors who choose to download and run a local " +
           "model through WebGPU.",
         "Deploys the static application and AI endpoint together through a Cloudflare Worker " +
@@ -421,20 +424,18 @@ export const PROFILE: Profile = {
       ],
     },
     {
-      name: "Clinical Decision Support System",
-      repo: "github.com/sdv1708/Diagnostic-Stack",
-      status: "in-progress",
-      role: "Creator",
-      technologies: ["Google ADK", "Gemini", "A2A", "MCP", "RAG", "Cloud Run"],
+      name: "Supply OS",
+      repo: "github.com/sdv1708/supply-os-demo",
+      status: "additional",
+      technologies: ["Python", "FastAPI", "Pydantic", "SQLite"],
       description:
-        "An in-progress multi-agent clinical decision-support prototype that coordinates " +
-        "symptom intake and laboratory interpretation to draft ranked differential diagnoses.",
+        "A supply planning prototype that shows how a supplier delay or promotion affects " +
+        "stock across two distribution centers. A planner approves changes before they take effect.",
       highlights: [
-        "Uses a coordinator pattern to delegate intake and laboratory synthesis to specialist " +
-          "agents rather than relying on one unconstrained prompt.",
-        "Includes tool interfaces, responsible-AI guardrails, observability, evaluation " +
-          "scaffolding, and deployment infrastructure.",
-        "Targets eval-gated CI/CD so response-quality regressions can block releases.",
+        "Checks proposed delivery dates against quotes from supplier emails and previews " +
+          "inventory transfers using lead times and available stock.",
+        "Includes 24 evaluation cases covering ambiguous dates, product selection, prompt " +
+          "injection, and attempts to approve a plan after inventory has changed.",
       ],
     },
     {
@@ -468,9 +469,8 @@ export const PROFILE: Profile = {
         "Replays intact records and truncates a damaged tail on startup. Tested recovery " +
           "after forcibly killing the CLI in all three fsync modes and checked randomized " +
           "writes, deletes, and restarts against a dictionary with Hypothesis.",
-        "Documented the next storage milestones (SSTables, Bloom filters, and compaction) " +
-          "and the distributed design for consistent hashing, replication, quorums, and " +
-          "vector-clock conflict resolution.",
+        "Prototyped quorum reads and writes and vector-clock conflict detection. SSTables, " +
+          "Bloom filters, and compaction are planned for the storage engine.",
       ],
     },
     {
@@ -478,7 +478,7 @@ export const PROFILE: Profile = {
       repo: "github.com/sdv1708/gpt-scratch",
       status: "in-progress",
       role: "Creator",
-      technologies: ["Python", "PyTorch"],
+      technologies: ["Python", "NumPy", "PyTorch"],
       description:
         "An in-progress bottom-up implementation of neural-network and transformer " +
         "fundamentals, beginning with manually derived gradients before introducing PyTorch.",
@@ -487,8 +487,8 @@ export const PROFILE: Profile = {
           "functions, explicit backpropagation, multilayer perceptrons, and weight initialization.",
         "Implements LayerNorm, BatchNorm, and RMSNorm with attention to training and inference " +
           "behavior.",
-        "Attention, transformer blocks, tokenization, training, and autoregressive generation " +
-          "remain on the roadmap and are not presented as complete.",
+        "Work on attention and transformer blocks is underway. Tokenization, training, " +
+          "and text generation are planned.",
       ],
     },
     {
@@ -570,10 +570,12 @@ export const PROFILE: Profile = {
       dates: "Aug 2026 - Present",
       location: "Remote, USA",
       achievements: [
-        "Prototyped a FastAPI orchestration layer that routes confidential workflows between " +
-          "self-hosted Llama 3.3 70B via Ollama and vLLM and cloud LLMs, with MCP tool calls.",
-        "Built a financial and competitive research workflow combining 10-K and 10-Q filings, " +
-          "live market data, Pinecone retrieval, Serper search, and NetworkX entity relationships.",
+        "Designing an AI-assisted document review workflow that reads routine fields with " +
+          "PDF text, OCR, and templates. Only ambiguous regions go to a vision model.",
+        "Separating model observations from decisions. Versioned rules evaluate typed facts, " +
+          "mark missing evidence as unknown, and produce a trace for each finding.",
+        "Designing the review step so a reviewer can inspect the source region, correct an " +
+          "observation, and rerun the same rules before signing off.",
       ],
     },
     {
@@ -582,20 +584,21 @@ export const PROFILE: Profile = {
       dates: "Sep 2025 - Dec 2025",
       location: "New York, USA",
       achievements: [
-        "Built an AWS recommendation workflow with Amazon Bedrock, Elasticsearch vector retrieval, " +
-          "Redis caching, and multi-signal ranking. It met the sub-two-second target in team testing.",
+        "Shipped a retrieval-augmented recommendation service on AWS ECS. It used Elasticsearch " +
+          "for vector retrieval, Redis for caching, and Amazon Bedrock for generation. Team tests " +
+          "met the sub-two-second latency target.",
         "Established the initial evaluation pipeline with about 30 reference examples, DeepEval " +
           "checks for relevance, groundedness, hallucination risk, latency, and cost, and CI/CD " +
           "regression gates.",
       ],
     },
     {
-      company: "UMD Community Preservation Trust",
+      company: "University of Maryland, Community Preservation Trust",
       title: "Software Development Engineer",
       dates: "Feb 2025 - Dec 2025",
       location: "College Park, Maryland, USA",
       achievements: [
-        "Led backend development and React integration for a rental and administration portal " +
+        "Led backend development and React integration for a multi-tenant rental portal " +
           "designed for a 15K+ member university community. Built Flask and MySQL services with " +
           "JWT authentication and role-based access for applicants and administrators.",
         "Worked with the client on new features and deployment as the portal digitized " +
@@ -603,7 +606,7 @@ export const PROFILE: Profile = {
       ],
     },
     {
-      company: "IQVIA (Fortune 250)",
+      company: "IQVIA",
       title: "Software Development Engineer - AI and Backend",
       dates: "Mar 2022 - Jul 2024",
       location: "North Carolina, USA",
@@ -615,7 +618,7 @@ export const PROFILE: Profile = {
           "integrating GPT-3.5 with Azure Functions and Blob Storage.",
         "Added document eligibility rules, contributed to Elasticsearch search and export, " +
           "and streamed historical documents to Azure Blob Storage in chunks to bound memory use.",
-        "For the payments platform, added OCR and rules-based routing to an Airflow pipeline. " +
+        "For the payments platform, added OCR and confidence-based routing to an Airflow pipeline. " +
           "About 30% of tested documents could skip Donut inference.",
         "Built Azure Service Bus components with retries and dead-letter handling and a webhook " +
           "that triggered downstream extraction after digitization. Observed throughput reached " +
@@ -629,7 +632,7 @@ export const PROFILE: Profile = {
     {
       degree: "Master of Science in Information Systems",
       institution: "University of Maryland, Robert H. Smith School of Business",
-      graduation: "Dec 2025",
+      graduation: "2026",
     },
     {
       degree: "Bachelor of Science in Electronics Engineering",

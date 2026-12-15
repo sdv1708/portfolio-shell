@@ -4,21 +4,16 @@
 // the site stays "static" — the Worker only adds /api/chat (Workers AI, edge
 // inference, no API key, no data stored) and /api/health (capability probe).
 //
-// Built and bundled by Wrangler (esbuild), separately from the Vite frontend.
-// It is intentionally excluded from the frontend tsconfig.
-
-import { SYSTEM_PROMPT } from "../src/system-prompt.ts";
-
-// Small, active instruct model with enough context for the complete profile.
-// The previous Llama 3.1 8B model was retired by Cloudflare in May 2026.
-const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+import { chatMessages, MODEL } from "../src/system-prompt.ts";
+import { directAnswer } from "../src/faq.ts";
+import { recentTurns, type Turn } from "../src/retrieval.ts";
 
 interface Env {
   // Static Assets binding (configured in wrangler.jsonc).
   ASSETS: { fetch: (req: Request) => Promise<Response> };
   // Workers AI binding.
   AI: {
-    run: (model: string, input: unknown) => Promise<ReadableStream | { response?: string }>;
+    run: (model: string, input: unknown) => Promise<ReadableStream>;
   };
 }
 
@@ -33,7 +28,7 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      return Response.json({ ai: true, model: MODEL }, { headers: CORS });
+      return Response.json({ ai: !!env.AI, model: MODEL }, { headers: CORS });
     }
 
     if (url.pathname === "/api/chat") {
@@ -53,8 +48,10 @@ export default {
 
 async function handleChat(request: Request, env: Env): Promise<Response> {
   let message = "";
+  let history: Turn[];
   try {
-    const body = (await request.json()) as { message?: unknown };
+    const body = (await request.json()) as { message?: unknown; history?: unknown };
+    history = recentTurns(body.history);
     message = typeof body.message === "string" ? body.message.slice(0, 2000) : "";
   } catch {
     return new Response("bad request", { status: 400, headers: CORS });
@@ -63,30 +60,26 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     return new Response("empty message", { status: 400, headers: CORS });
   }
 
-  try {
-    const stream = (await env.AI.run(MODEL, {
-      stream: true,
-      max_tokens: 320,
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: message },
-      ],
-    })) as ReadableStream;
+  const headers = {
+    ...CORS,
+    "content-type": "text/event-stream",
+    "cache-control": "no-store",
+  };
+  const direct = directAnswer(message);
+  if (direct) {
+    return new Response(`data: ${JSON.stringify({ response: direct })}\n\ndata: [DONE]\n\n`, { headers });
+  }
 
-    // Workers AI already returns a text/event-stream of `data: {...}` chunks;
-    // pass it straight through to the browser.
-    return new Response(stream, {
-      headers: {
-        "content-type": "text/event-stream",
-        "cache-control": "no-cache",
-        ...CORS,
-      },
+  try {
+    const stream = await env.AI.run(MODEL, {
+      messages: chatMessages(message, history),
+      stream: true,
+      max_completion_tokens: 512,
+      chat_template_kwargs: { enable_thinking: false },
+      temperature: 0.2,
     });
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "inference error";
-    return new Response(JSON.stringify({ error: msg }), {
-      status: 502,
-      headers: { "content-type": "application/json", ...CORS },
-    });
+    return new Response(stream, { headers });
+  } catch {
+    return Response.json({ error: "Inference unavailable" }, { status: 502, headers: CORS });
   }
 }

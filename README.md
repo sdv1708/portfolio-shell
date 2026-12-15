@@ -5,16 +5,25 @@ emulator — no xterm.js, no frameworks. The static site is served from a small
 Cloudflare Worker that also exposes one edge AI route, so `ask` works for
 *every* visitor without a multi-GB download.
 
-## AI backend cascade
+## How chat answers questions
 
-`ask` picks the best available backend automatically — fastest-acceptable wins,
-and it always returns *something* instantly:
+The terminal, offline answers, and Worker use `src/profile.ts`. Update that file and
+its revision date when a project or role changes. There is no separate search
+index to upload. This site does not automatically sync GitHub.
 
-1. **Gemini Nano** — Chrome Prompt API, on-device, zero download.
-2. **Cloudflare Workers AI** — Llama 3.1 at the edge, instant, no API key
-   (first-party binding), free-tier friendly. The default for most visitors.
-3. **Canned Q&A** — offline string matching over common questions. Last resort
-   when neither of the above is reachable (e.g. local `vite preview`).
+1. Common facts such as the expansion of RAG are answered directly.
+2. For other questions, the Worker retrieves profile entries by name, alias,
+   and frequency-weighted keyword overlap. It passes selected evidence and up
+   to four recent question/answer pairs to [GLM-4.7-Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/).
+   Inference uses the [Workers AI allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+   Retrieval requires no database, API key, or embedding calls.
+3. If the Worker probe fails, an installed Gemini Nano can run locally.
+   A failed live reply falls back to profile search for that turn. The next
+   question can use the live backend again.
+
+Conversation context lives in memory. `/clear` and `/exit` reset it. Shell input
+history is separate. The Worker reconstructs the system prompt from the profile
+on every request and stores no conversations.
 
 **WebLLM is opt-in only.** In chat, `/local` downloads a ~0.9GB Llama-3.2-1B to
 run fully in the browser — for visitors who want 100% private/offline inference.
@@ -39,6 +48,7 @@ npm run cf-dev     # build + wrangler dev — full stack incl. Workers AI
 ## Build
 
 ```bash
+npm test           # Node 22.18+ or Node 24
 npm run build      # tsc + vite build -> dist/
 ```
 
@@ -54,8 +64,7 @@ First deploy will prompt you to authenticate with Cloudflare.
 
 ### Auto-deploy on push (CI)
 
-`.github/workflows/deploy.yml` builds and deploys on every push to `main` or
-`claude/terminal-portfolio-vite-yVenn`. One-time setup — add two repo secrets
+`.github/workflows/deploy.yml` builds and deploys on every push to `main`. One-time setup — add two repo secrets
 (GitHub → Settings → Secrets and variables → Actions):
 
 | Secret | Where to get it |
@@ -64,19 +73,19 @@ First deploy will prompt you to authenticate with Cloudflare.
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → right sidebar **Account ID**. |
 
 After the secrets exist, the next push ships automatically. Trigger it by hand
-anytime from the Actions tab (**Run workflow**). To deploy only from `main`,
-drop the feature branch from the workflow's `on.push.branches`.
+anytime from the Actions tab (**Run workflow**).
 
 ## Source layout
 
 | File            | Responsibility                                            |
 | --------------- | --------------------------------------------------------- |
-| `src/main.ts`   | entry, mobile gate, title bar, boot sequence, router      |
+| `src/main.ts`   | entry, toolbar, title bar, router      |
 | `src/terminal.ts` | div terminal: render, input, history, tab, cursor       |
 | `src/profile.ts` | canonical profile, projects, experience, skills, contact |
 | `src/commands.ts` | command handlers and profile presentation               |
 | `src/llm.ts`    | backend cascade, Gemini Nano, Workers AI, WebLLM, streaming |
-| `src/faq.ts`    | offline canned Q&A (last-resort fallback)                 |
+| `src/faq.ts`    | direct facts and offline answers                 |
+| `src/retrieval.ts` | profile search and bounded conversation history |
 | `src/system-prompt.ts` | system instructions + generated profile context    |
 | `src/themes.ts` | theme definitions + runtime switching                     |
 | `src/ascii.ts`  | hardcoded ASCII banner                                    |

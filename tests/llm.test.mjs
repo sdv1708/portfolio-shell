@@ -84,7 +84,7 @@ test("Workers AI distinguishes an interrupted connection from a valid answer", a
   }
 });
 
-test("a local model that cannot open hands chat over to the edge", async () => {
+test("the edge takes priority over a browser model even when installed", async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   globalThis.window = {
@@ -96,7 +96,7 @@ test("a local model that cannot open hands chat over to the edge", async () => {
   globalThis.fetch = async () => Response.json({ ai: true });
   try {
     const llm = new LLM();
-    assert.equal((await llm.detect()).kind, "gemini-nano");
+    assert.equal((await llm.detect()).kind, "workers-ai");
     await llm.init();
     assert.equal(llm.getBackend().kind, "workers-ai");
   } finally {
@@ -213,9 +213,9 @@ test("work facts distinguish IQVIA platform reach from extraction accuracy", () 
   assert.match(answerFromFaq("work experience at IQVIA"), /350K\+.*110\+.*55% to 95%/);
 });
 
-test("the alternate email reaches the canonical profile and LLM prompt", () => {
-  const alternateEmail = "reach.sdv1708@gmail.com";
+test("the primary email reaches the canonical profile and LLM prompt", () => {
+  const primaryEmail = "reach.sdv1708@gmail.com";
 
-  assert.ok(PROFILE.contacts.some((contact) => contact.value === alternateEmail));
-  assert.match(SYSTEM_PROMPT, new RegExp(alternateEmail.replace(".", "\\.")));
+  assert.ok(PROFILE.contacts.some((contact) => contact.value === primaryEmail));
+  assert.match(SYSTEM_PROMPT, new RegExp(primaryEmail.replace(".", "\\.")));
 });

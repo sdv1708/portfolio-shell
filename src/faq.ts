@@ -1,146 +1,8 @@
-// Offline, last-resort Q&A. Pure string matching over the questions visitors
-// actually ask — no model, no network, instant, works in every browser.
-// Used when neither Gemini Nano nor Cloudflare Workers AI is reachable.
-
 import { PROFILE } from "./profile.ts";
-
-interface Entry {
-  keywords: string[][]; // matches if ANY group has ALL its words present
-  answer: string;
-}
-
-const skillSummary = PROFILE.skills
-  .map((group) => `${group.label}: ${group.items.join(", ")}`)
-  .join(". ");
-
-const experienceSummary = PROFILE.experience
-  .map((role) => `${role.title} at ${role.company} (${role.dates})`)
-  .join("; ");
-
-const projectSummary = PROFILE.projects
-  .filter((project) => project.status === "featured")
-  .map(
-    (project) =>
-      `- ${project.name} [${project.status}]: ${project.description}`,
-  )
-  .join("\n");
-
-const iqviaSummary = PROFILE.experience
-  .filter((role) => role.company.includes("IQVIA"))
-  .map(
-    (role) =>
-      [`${role.title} (${role.dates}).`, role.context, ...role.achievements]
-        .filter(Boolean)
-        .join(" "),
-  )
-  .join(" ");
-
-const contactSummary = PROFILE.contacts
-  .map((contact) => `${contact.label}: ${contact.value}`)
-  .join(", ");
-
-const educationSummary = PROFILE.education
-  .map(
-    (education) =>
-      `${education.degree}, ${education.institution} (${education.graduation})`,
-  )
-  .join("; ");
-
-const currentRole = PROFILE.experience[0];
-
-const ENTRIES: Entry[] = [
-  {
-    keywords: [["current role"], ["work now"], ["employer"], ["virtual gold"]],
-    answer: currentRole
-      ? `${PROFILE.preferredName} currently works as ${currentRole.title} at ` +
-        `${currentRole.company} (${currentRole.dates}, ${currentRole.location}). ` +
-        currentRole.achievements.join(" ")
-      : `${PROFILE.preferredName}'s current role is not listed.`,
-  },
-  {
-    keywords: [["iqvia"]],
-    answer: `At IQVIA, ${PROFILE.preferredName} worked as ${iqviaSummary}`,
-  },
-  {
-    keywords: [["experience"], ["years"], ["how long"], ["seniority"]],
-    answer: `${PROFILE.preferredName}'s experience includes ${experienceSummary}.`,
-  },
-  {
-    keywords: [["skill"], ["stack"], ["tech"], ["languages"], ["tools"]],
-    answer:
-      `Core stack: ${skillSummary}. For the formatted list, run /exit and then skills.`,
-  },
-  {
-    keywords: [["project"], ["postmortem"], ["built"], ["work on"], ["clinical"], ["copilot"]],
-    answer:
-      `A few featured projects:\n\n${projectSummary}\n\n` +
-      "For the complete categorized list, run /exit and then projects.",
-  },
-  {
-    keywords: [["contact"], ["email"], ["reach"], ["linkedin"], ["github"], ["hire"]],
-    answer: `Contact details: ${contactSummary}.`,
-  },
-  {
-    keywords: [["visa"], ["opt"], ["sponsor"], ["authorization"], ["work permit"]],
-    answer:
-      `${PROFILE.preferredName} has ${PROFILE.workAuthorization} and is looking for ` +
-      `${PROFILE.targetRoles.join(" and ")} roles.`,
-  },
-  {
-    keywords: [["education"], ["degree"], ["study"], ["school"], ["university"], ["umd"], ["masters"]],
-    answer: educationSummary,
-  },
-  {
-    keywords: [["who"], ["about"], ["bio"], ["yourself"]],
-    answer:
-      `${PROFILE.fullName} — ${PROFILE.headline} based in ${PROFILE.location}. ` +
-      `${PROFILE.summary} ${PROFILE.workAuthorization}.`,
-  },
-  {
-    keywords: [["location"], ["where"], ["based"], ["city"]],
-    answer: `${PROFILE.preferredName} is based in ${PROFILE.location}.`,
-  },
-];
-
-const FALLBACK =
-  `I'm in offline mode right now, so I can only answer common questions about ` +
-  `${PROFILE.preferredName}'s ` +
-  "experience, skills, projects, education, and contact info. Try asking one of those — or use " +
-  "the shell commands: profile, whoami, about, skills, projects, experience, education, contact.";
-
-const PROJECT_MATCH_STOP_WORDS = new Set([
-  "advisor",
-  "data",
-  "from",
-  "intelligence",
-  "model",
-  "project",
-  "quality",
-  "scratch",
-  "shell",
-  "store",
-  "system",
-]);
-
-const PROJECT_ALIASES: Partial<Record<string, string[]>> = {
-  "ai-model-benchmark": [
-    "benchmarking",
-    "evalscope",
-    "livecodebench",
-    "aa-lcr",
-    "performance studio",
-  ],
-  "intelligence-copilot": ["copilot", "meeting brief"],
-  postmortem: ["postmortem", "post-mortem"],
-  evaltrust: ["evaltrust", "eval-trust", "langsmith", "ragas"],
-  "concurrent-reservation": ["reservation api", "stay inventory", "expired holds"],
-  "distributed-kv-store": ["kv store", "kvctl", "write-ahead log"],
-  "data-structures-algorithms": ["data structures", "dsa", "neetcode"],
-};
-
-function normalizeProjectQuery(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-}
+import {
+  contact, education, normalize, projectSummary, RAG_DEFINITION,
+  retrieve, skills, workSummary, type Turn,
+} from "./retrieval.ts";
 
 const WORK_HISTORY_TOPICS = new Set([
   "experience",
@@ -172,56 +34,61 @@ export function isWorkHistoryQuestion(question: string): boolean {
   return WORK_HISTORY_TOPICS.has(topic);
 }
 
-function projectMatchTerms(name: string, repo: string): string[] {
-  const repoName = repo.split("/").pop() ?? "";
-  return normalizeProjectQuery(`${name} ${repoName}`).split(" ").filter(
-    (term) =>
-      (term.length >= 4 || term === "gpt" || term === "kv") &&
-      !PROJECT_MATCH_STOP_WORDS.has(term),
-  );
-}
-
-function answerForProject(question: string): string | undefined {
-  const normalized = ` ${normalizeProjectQuery(question)} `;
-  const matches = (phrase: string) =>
-    normalized.includes(` ${normalizeProjectQuery(phrase)} `);
-  const project =
-    PROFILE.projects.find((candidate) => {
-      const repoName = candidate.repo.split("/").pop() ?? "";
-      return [candidate.name, repoName, ...(PROJECT_ALIASES[repoName] ?? [])].some(
-        matches,
-      );
-    }) ??
-    PROFILE.projects.find((candidate) =>
-      projectMatchTerms(candidate.name, candidate.repo).some(matches),
-    );
-  if (!project) return undefined;
-
-  const status =
-    project.status === "open-source"
-      ? `an open-source project where ${PROFILE.preferredName} is an ${project.role?.toLowerCase() ?? "contributor"}`
-      : project.status === "in-progress"
-        ? "an in-progress project"
-        : project.status === "additional"
-          ? "an additional portfolio project"
-          : "a featured project";
-
-  return `${project.name} is ${status}. ${project.description} ${project.highlights
-    .slice(0, 2)
-    .join(" ")}`;
-}
-
-export function answerFromFaq(question: string): string {
-  const q = question.toLowerCase();
-  const projectAnswer = answerForProject(q);
-  if (projectAnswer) return projectAnswer;
-
-  for (const entry of ENTRIES) {
-    for (const group of entry.keywords) {
-      if (group.every((word) => q.includes(word))) {
-        return entry.answer;
-      }
-    }
+// Answer simple facts exactly, even if the inference provider is unavailable.
+// Compound questions still go through retrieval and generation.
+export function directAnswer(question: string): string | undefined {
+  const q = normalize(question);
+  if (/^(?:(?:can you |could you |please )*(?:what (?:is|s|does|do) |whats |define |expand |explain |tell me |give me |meaning of )?(?:the )?(?:full ?form (?:of |for )?|meaning of |acronym )?(?:rag|retrieval augmented generation)(?: (?:stand for|stands for|mean|means|meaning|full ?form|expansion|in ai|in simple terms|please))?)$/.test(q)) {
+    return RAG_DEFINITION;
   }
-  return FALLBACK;
+  if (/^(?:(?:what is|what s|whats|where does|where is|who employs) )?(?:(?:his|your|he|sanjay s|sanjay) )?(?:current (?:role|job|employer)|work now|work currently|currently work|working now|currently working)$/.test(q)) {
+    return retrieve("current role").matches[0]?.text;
+  }
+  if (/^(?:(?:what is|what s|whats|show me) )?(?:(?:his|your|sanjay s) )?(?:contact(?: info| details)?|email(?: address)?|linkedin|github)$/.test(q)) return contact;
+  if (/^(?:(?:what is|what s|whats|tell me about) )?(?:(?:his|your|sanjay s) )?(?:education|educational background|degrees?)$/.test(q)) return education;
+  return undefined;
+}
+
+export function answerFromFaq(question: string, history: Turn[] = []): string {
+  const direct = directAnswer(question);
+  if (direct) return direct;
+  const q = normalize(question);
+  if (isWorkHistoryQuestion(question)) return workSummary;
+  const { matches, focused } = retrieve(question, history);
+  const top = matches[0];
+  if (/\b(salary|compensation|phone|address at home|birthday|religion)\b/.test(q)) {
+    return "That information isn’t listed in Sanjay’s portfolio.";
+  }
+  if (focused && top) {
+    if (top.project) {
+      const p = top.project;
+      if (/\b(stack|technologies|languages|tools)\b/.test(q)) return p.name + " uses " + p.technologies.join(", ") + ".";
+      if (/\b(github|repo|repository|links?|demo)\b/.test(q)) {
+        return [p.name, "https://" + p.repo, ...(p.links ?? []).map(l => l.url)].join("\n");
+      }
+      return `${p.name} [${p.status}] ${p.role ?? ""}\n${p.description} ${p.highlights.slice(0, 2).join(" ")}`;
+    }
+    return top.text;
+  }
+  if (/\b(rag|retrieval augmented generation)\b/.test(q)) {
+    return [RAG_DEFINITION, ...matches.filter(e => /retrieval-augmented|per-meeting FAISS/.test(e.text))
+      .map(e => e.role ? e.role.company + ": " + e.role.achievements[0]
+        : e.project?.name + ": " + e.project?.highlights[0])].join("\n");
+  }
+  if (/\b(education|degree|study|studied|school|university|umd|masters?|graduated?)\b/.test(q)) return education;
+  if (/\b(contact|email|reach|linkedin|github|hire)\b/.test(q)) return contact;
+  if (/\b(visa|opt|sponsor|sponsorship|authorization|work permit)\b/.test(q)) return PROFILE.workAuthorization;
+  if (/\b(skills?|stack|technologies|tech|languages|tools)\b/.test(q)) return skills;
+  if (/\b(projects?|built)\b/.test(q)) {
+    if (/\ball\b/.test(q)) return projectSummary;
+    return "A few featured projects:\n\n" + projectSummary.split("\n")
+      .filter(line => line.includes("[featured]")).join("\n");
+  }
+  if (top) return top.text;
+  if (/\b(experience|career|years|how long|employers?|jobs?|roles?)\b/.test(q)) return workSummary;
+  if (/\b(location|based|city|live|located)\b/.test(q)) return PROFILE.location;
+  if (/\b(who is sanjay|who are you|about sanjay|bio|yourself)\b/.test(q)) {
+    return `${PROFILE.fullName} — ${PROFILE.headline} based in ${PROFILE.location}. ${PROFILE.summary}`;
+  }
+  return "I couldn’t find that in Sanjay’s profile. Try a project name, company, or skill.";
 }
