@@ -25,7 +25,7 @@ export function careerAnswer(q: string, previous?: string, answer?: string): str
   if (followUp && /\b(project|code sample|example)\b/.test(q) && /\b(that|this|one|role)\b/.test(q)) {
     const match = specific[0] ?? roles.find(role => answer?.startsWith(role.title.toLowerCase())) ?? roles.find(role => tracks[role.title]?.test(previous)) ?? roles[0];
     const project = PROFILE.projects.find(p => p.name === match.project);
-    if (project) return `For ${match.title}, start with ${project.name}. ${project.description}\n\nhttps://${project.repo}`;
+    if (project) return `Start with ${project.name}. ${project.highlights[0]}\n\nhttps://${project.repo}`;
   }
   if (!isFitQuestion(q) && !(followUp && (/\b(strongest|first|second|third|which one)\b|^why$/.test(q) || (specific.length && q.startsWith("what about"))))) {
     return;
@@ -46,9 +46,9 @@ export function careerAnswer(q: string, previous?: string, answer?: string): str
   if (followUp && /\b(first|second|third|strongest|best|which one)\b|^why$/.test(q)) {
     const role = roles[q.includes("second") ? 1 : q.includes("third") ? 2 : 0];
     if (role === roles[0]) {
-      return "Applied AI Engineer stands out because Sanjay has worked on both sides of reliability. " +
-        "At Connyct he tested whether answers matched the retrieved evidence. At Virtual Gold he’s designing " +
-        "a workflow that lets reviewers correct the source data and rerun checks. A project to explore is " +
+      return "Applied AI Engineer stands out because Sanjay has experience building AI features and checking their accuracy. " +
+        "At Connyct, he tested whether answers matched the retrieved evidence. At Virtual Gold, he’s designing " +
+        "a workflow that lets reviewers correct a misread field and rerun checks. A project to explore is " +
         role.project + ".";
     }
     return `${role.title} stands out. ${role.evidence}\n\nA project to explore is ${role.project}.`;

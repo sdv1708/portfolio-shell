@@ -74,7 +74,7 @@ export const PROFILE: Profile = {
   updatedAt: "2026-12-14",
   fullName: "Sanjay Dari Veerabasappa",
   preferredName: "Sanjay",
-  headline: "Applied AI and backend engineer",
+  headline: "applied AI and backend engineer",
   location: "Chicago, IL",
   currentFocus:
     "designing a document review tool at Virtual Gold. If AI misreads a field, " +
@@ -686,7 +686,7 @@ export function introduction(voice: "first" | "third"): string {
   const subject = first ? "I’m" : "He’s";
   const identity = first ? `I’m ${PROFILE.fullName},` : `${PROFILE.fullName} is`;
   return [
-    `${identity} an ${PROFILE.headline.toLowerCase()} based in ${PROFILE.location}.`,
+    `${identity} an ${PROFILE.headline} based in ${PROFILE.location}.`,
     `${subject} ${PROFILE.currentFocus}`,
     `Outside work, ${first ? "I’m" : "he’s"} ${PROFILE.personalProject}`,
   ].join("\n\n");
