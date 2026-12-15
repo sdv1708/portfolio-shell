@@ -1,7 +1,7 @@
 import { PROFILE } from "./profile.ts";
 import {
   contact, education, normalize, projectSummary, RAG_DEFINITION,
-  retrieve, skills, workSummary, type Turn,
+  mentionsRag, ragUsage, retrieve, skills, workSummary, type Turn,
 } from "./retrieval.ts";
 
 const WORK_HISTORY_TOPICS = new Set([
@@ -36,8 +36,17 @@ export function isWorkHistoryQuestion(question: string): boolean {
 
 // Answer simple facts exactly, even if the inference provider is unavailable.
 // Compound questions still go through retrieval and generation.
-export function directAnswer(question: string): string | undefined {
+export function directAnswer(question: string, history: Turn[] = []): string | undefined {
   const q = normalize(question);
+  if (!history.length && /\b(talked about|discussed|did i ask|my last question|previous question|our last|were we talking|we talk about)\b/.test(q)) {
+    return "There’s no earlier conversation in this chat. Which role or project would you like to discuss?";
+  }
+  const previous = history.at(-1);
+  const afterRag = previous && previous.answer.startsWith(RAG_DEFINITION);
+  if ((mentionsRag(q) || afterRag) &&
+      /^(?:and )?(?:where|how|when|in which projects?) (?:has |did |does |do |have )?(?:he|sanjay|you) (?:use|used|apply|applied|implement|implemented) (?:rag|it|that|this)(?: in (?:his |your )?(?:projects|work))?$/.test(q)) {
+    return "Two examples from Sanjay’s work:\n\n" + ragUsage;
+  }
   if (/^(?:(?:can you |could you |please )*(?:what (?:is|s|does|do) |whats |define |expand |explain |tell me |give me |meaning of )?(?:the )?(?:full ?form (?:of |for )?|meaning of |acronym )?(?:rag|retrieval augmented generation)(?: (?:stand for|stands for|mean|means|meaning|full ?form|expansion|in ai|in simple terms|please))?)$/.test(q)) {
     return RAG_DEFINITION;
   }
@@ -50,7 +59,7 @@ export function directAnswer(question: string): string | undefined {
 }
 
 export function answerFromFaq(question: string, history: Turn[] = []): string {
-  const direct = directAnswer(question);
+  const direct = directAnswer(question, history);
   if (direct) return direct;
   const q = normalize(question);
   if (isWorkHistoryQuestion(question)) return workSummary;
@@ -70,11 +79,7 @@ export function answerFromFaq(question: string, history: Turn[] = []): string {
     }
     return top.text;
   }
-  if (/\b(rag|retrieval augmented generation)\b/.test(q)) {
-    return [RAG_DEFINITION, ...matches.filter(e => /retrieval-augmented|per-meeting FAISS/.test(e.text))
-      .map(e => e.role ? e.role.company + ": " + e.role.achievements[0]
-        : e.project?.name + ": " + e.project?.highlights[0])].join("\n");
-  }
+  if (mentionsRag(q)) return RAG_DEFINITION + "\n\n" + ragUsage;
   if (/\b(education|degree|study|studied|school|university|umd|masters?|graduated?)\b/.test(q)) return education;
   if (/\b(contact|email|reach|linkedin|github|hire)\b/.test(q)) return contact;
   if (/\b(visa|opt|sponsor|sponsorship|authorization|work permit)\b/.test(q)) return PROFILE.workAuthorization;

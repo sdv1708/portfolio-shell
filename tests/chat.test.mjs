@@ -110,3 +110,23 @@ test("edge streaming, recovery, clear and exit work together", async t => {
   await runChatInput(ctx, "Tell me about CampusAI");
   assert.deepEqual(calls[4].history, []);
 });
+
+test("RAG follow-ups retrieve applications even when the question includes 'full form'", () => {
+  const question = "What is the full form of RAG?";
+  const history = [{ question, answer: directAnswer(question) }];
+  const follow = "Where has Sanjay used it?";
+  const reply = directAnswer(follow, history);
+  assert.match(reply, /Connyct/);
+  assert.match(reply, /Copilot/);
+  const evidence = retrieve("What projects use it?", history).evidence;
+  assert.match(evidence, /FAISS/);
+  assert.match(evidence, /Elasticsearch/);
+  assert.doesNotMatch(evidence, /LiveCodeBench|Quality Lab/);
+  assert.match(retrieve("How did he evaluate that recommendation service?", history).evidence, /DeepEval/);
+});
+
+test("empty context never invents a previous conversation", () => {
+  const q = "What was the last project we talked about?";
+  assert.match(directAnswer(q, []), /no earlier conversation/);
+  assert.equal(directAnswer(q, [{ question: "Copilot", answer: "It produces briefs" }]), undefined);
+});

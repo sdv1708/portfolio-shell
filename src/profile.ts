@@ -279,6 +279,7 @@ export const PROFILE: Profile = {
         "React",
         "TypeScript",
         "LangGraph",
+        "RAG",
         "FAISS",
         "SQLite",
       ],

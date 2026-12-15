@@ -65,7 +65,7 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     "content-type": "text/event-stream",
     "cache-control": "no-store",
   };
-  const direct = directAnswer(message);
+  const direct = directAnswer(message, history);
   if (direct) {
     return new Response(`data: ${JSON.stringify({ response: direct })}\n\ndata: [DONE]\n\n`, { headers });
   }

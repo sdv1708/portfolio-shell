@@ -247,7 +247,7 @@ export class LLM {
   async *stream(userText: string, signal?: AbortSignal): AsyncGenerator<string> {
     signal?.throwIfAborted();
     userText = userText.slice(0, 2000);
-    if (this.backend.kind === "canned" || directAnswer(userText)) {
+    if (this.backend.kind === "canned" || directAnswer(userText, this.turns)) {
       yield* this.offline(userText);
       return;
     }

@@ -131,7 +131,7 @@ function main(): void {
     if (!input) return;
     const mode = term.mode;
     term.echo(input);
-    term.recordHistory(input);
+    if (mode === "shell") term.recordHistory(input);
     try {
       if (mode === "shell") await runShellCommand(ctx, input);
       else await runChatInput(ctx, input);

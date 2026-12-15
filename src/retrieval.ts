@@ -48,7 +48,7 @@ const PROJECT_ALIASES: Partial<Record<string, string[]>> = {
 
 const ROLE_ALIASES: Record<string, string[]> = {
   "Virtual Gold": ["virtualgold", "current role", "current job", "current work", "currently working", "works now"],
-  "Connyct - CampusAI": ["connyct", "campusai", "campus ai", "internship"],
+  "Connyct - CampusAI": ["connyct", "campusai", "campus ai", "internship", "recommendation service", "recommendation system"],
   "University of Maryland, Community Preservation Trust": ["community preservation trust", "rental portal", "umd job"],
   "IQVIA": ["iqvia"],
 };
@@ -88,13 +88,20 @@ const entries: Entry[] = [
   }),
 ];
 
-const ragExamples = entries.filter(e => /retrieval-augmented|per-meeting FAISS/.test(e.text));
+const ragExamples = entries.filter(e => e.project?.technologies.includes("RAG") ||
+  e.role?.achievements.some(a => /retrieval-augmented/i.test(a)));
+
+export const ragUsage = ragExamples.map(e => e.role
+  ? `- ${e.role.company} — ${e.role.achievements[0]}`
+  : `- ${e.project!.name} — ${e.project!.highlights[0]}`).join("\n");
+
+export const mentionsRag = (q: string) => /\b(rag|retrieval augmented generation)\b/.test(q);
 
 // The corpus is small. Index whole words once and weight rare terms more
 // heavily so a distinctive technology outranks a generic term like "API".
 const stop = new Set(("a about an and are as at be build built by can could did do does for from " +
   "give has have he his how i in is it its me more of on or project projects role roles sanjay " +
-  "use tech working now show some tell that the their them there they this to used using was were what when where " +
+  "full form last previous use tech working now show some tell that the their them there they this to used using was were what when where " +
   "which who with work worked would you your").split(" "));
 const terms = (text: string) => new Set(normalize(text).split(" ").filter(t => t.length > 1 && !stop.has(t)));
 const index = entries.map(entry => ({ entry, words: terms(entry.text.split("https://")[0]) }));
@@ -122,12 +129,12 @@ export function retrieve(question: string, history: Turn[] = []) {
   const named = current.filter(hit => hit.named);
   const followUp = /\b(it|its|that|this|there|those|these|them|they|first|second|third|more|else|previous|then)\b|^(and |why|how so|what about|what stack|what tech)/.test(q);
   const contextual: Entry[] = [];
-  if (!named.length && followUp) {
+  if (!named.length && followUp && !mentionsRag(q)) {
     for (const turn of history.slice().reverse()) {
       const prior = rank(turn.question);
       const mentions = rank(turn.answer).filter(hit => hit.named);
       const selected = prior[0]?.named ? prior.filter(hit => hit.named) : mentions.length ? mentions : prior;
-      if (!selected.length && /\brag\b/.test(normalize(turn.question))) {
+      if (!prior[0]?.named && mentionsRag(normalize(turn.question))) {
         contextual.push(...ragExamples);
         break;
       }
@@ -138,10 +145,10 @@ export function retrieve(question: string, history: Turn[] = []) {
     }
   }
   // Keep explicit comparisons, but avoid unrelated hits from a shared stack.
-  const relevant = named.length ? named : current;
+  const relevant = named.length || contextual.length || mentionsRag(q) ? named : current;
   const hits = [...new Set([...contextual, ...relevant.map(hit => hit.entry)])].slice(0, 4);
   const sections: string[] = [];
-  if (/\b(rag|retrieval augmented generation)\b/.test(q)) {
+  if (mentionsRag(q)) {
     sections.push(RAG_DEFINITION);
     hits.push(...ragExamples);
   }
@@ -151,7 +158,7 @@ export function retrieve(question: string, history: Turn[] = []) {
   if (/\b(visa|opt|authorization|authorized|sponsorship|sponsor|work permit)\b/.test(q)) sections.push(PROFILE.workAuthorization);
   if (/\b(skills?|stack|technologies|languages|tools)\b/.test(q) && !contextual.length && !named.length) sections.push(skills);
   if (/\b(experience|career|jobs?|roles?|employers?|employment|history|worked|previously|before)\b/.test(q) && !named.length) sections.push(workSummary);
-  if (/\b(projects?|built|portfolio)\b/.test(q) && !named.length && !contextual.length) sections.push(projectSummary);
+  if (/\b(projects?|built|portfolio)\b/.test(q) && !named.length && !contextual.length && !mentionsRag(q)) sections.push(projectSummary);
   const matches = [...new Set(hits)];
   return {
     matches,

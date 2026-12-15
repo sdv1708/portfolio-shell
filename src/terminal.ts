@@ -201,6 +201,7 @@ export class Terminal {
     }
     const body = document.createElement("div");
     body.className = "streamed-response-body";
+    body.textContent = "Working…";
     line.append(body);
     this.outputEl.append(line);
     this.scroll();
@@ -214,11 +215,12 @@ export class Terminal {
         body.textContent = text;
         if (remaining < 40) this.scroll();
       }
+      const nearEnd = this.outputEl.scrollHeight - this.outputEl.clientHeight - this.outputEl.scrollTop < 40;
       renderAssistantText(body, text);
+      if (nearEnd) this.scroll();
     } catch (err) {
-      // Avoid leaving an empty "ai >" row when a request fails before output.
-      if (!text) line.remove();
-      else renderAssistantText(body, text);
+      // Never leave a partial answer next to a complete fallback.
+      line.remove();
       throw err;
     }
   }
