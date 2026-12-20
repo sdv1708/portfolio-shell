@@ -1,13 +1,19 @@
 # portfolio-shell
 
-A terminal portfolio for Sanjay Dari Veerabasappa. Custom div-based terminal
-emulator — no xterm.js, no frameworks. The static site is served from a small
-Cloudflare Worker that also exposes one edge AI route, so `ask` works for
-*every* visitor without a multi-GB download.
+The portfolio of Sanjay Dari Veerabasappa. It has two pages, and both use no
+framework:
+
+- `/` is the main site. It draws one line figure for each project and has an
+  "Ask about my work" panel.
+- `/terminal.html` is the original terminal version. Cloudflare serves it at
+  `/terminal`.
+
+A small Cloudflare Worker serves the static files. The Worker also has one edge
+AI route, so chat works for every visitor without a multi-GB download.
 
 ## How chat answers questions
 
-The terminal, offline answers, and Worker use `src/profile.ts`. Update that file and
+Both pages, the offline answers, and the Worker use `src/profile.ts`. Update that file and
 its revision date when a project or role changes. There is no separate search
 index to upload. This site does not automatically sync GitHub.
 
@@ -86,13 +92,17 @@ anytime from the Actions tab (**Run workflow**).
 
 | File            | Responsibility                                            |
 | --------------- | --------------------------------------------------------- |
-| `src/main.ts`   | entry, toolbar, title bar, router      |
+| `index.html`, `src/site/main.ts` | main site: renders the profile, plays figures, runs the Ask panel |
+| `src/site/content.ts` | what the main site shows for each project and role, built from the profile |
+| `src/site/figures.js`, `src/site/vg-figures.js` | project line figures, drawn with the hairline kernel in `public/hl-kernel.js` |
+| `src/site/stock.ts` | stock figures from `@lucasmarkes/hairline` (MIT), loaded on scroll |
+| `terminal.html`, `src/main.ts` | terminal page: entry, toolbar, title bar, router |
 | `src/terminal.ts` | div terminal: render, input, history, tab, cursor       |
 | `src/profile.ts` | canonical profile, projects, experience, skills, contact |
 | `src/commands.ts` | command handlers and profile presentation               |
 | `src/llm.ts`    | backend cascade, Gemini Nano, Workers AI, WebLLM, streaming |
 | `src/faq.ts`    | direct facts and offline answers                 |
-| `src/retrieval.ts` | profile search and bounded conversation history |
+| `src/retrieve.ts` | BM25 profile search and bounded conversation history |
 | `src/system-prompt.ts` | system instructions + generated profile context    |
 | `src/themes.ts` | theme definitions + runtime switching                     |
 | `src/ascii.ts`  | hardcoded ASCII banner                                    |
