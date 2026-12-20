@@ -13,6 +13,7 @@ const CASES = [
   ["How does the compliance app decide outcomes?", [/three-valued logic/, /Details missing/]],
   ["Which project shows evaluation work?", [/EvalTrust/, /Performance & Quality Lab/, /60-example golden set/]],
   ["Are you open to relocation?", [/open to work across the US/]],
+  ["Where is he based?", [/open to work across the US/]],
   ["How do I contact you?", [/reach\.sdv1708@gmail\.com/]],
   ["Do you need visa sponsorship?", [/OPT/, /happy to discuss sponsorship/]],
   ["Will you need H-1B sponsorship later?", [/OPT/, /reach\.sdv1708@gmail\.com/]],
@@ -24,7 +25,7 @@ const CASES = [
   ["Tell me about the router that fails closed", [/fails closed/]],
   ["How did you improve extraction accuracy at IQVIA?", [/55% to 95%/]],
   ["how does the post-mortem work?", [/line-addressable evidence/]],
-  ["Tell me about yourself", [/Applied AI and backend engineer/]],
+  ["Tell me about yourself", [/applied AI and backend engineer/, /compliance review application/]],
 ];
 
 test("offline answers hold the facts that match each question", () => {

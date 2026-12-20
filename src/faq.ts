@@ -1,9 +1,16 @@
-// Offline, last-resort answers. No model and no network: each answer is built
-// from the profile documents that match the question best (see retrieve.ts).
-// Used when neither Gemini Nano nor Cloudflare Workers AI is reachable.
+// Offline answers and fixed answers. No model and no network.
+//
+// directAnswer() holds the questions that every backend answers with fixed text,
+// because a model guess there can cost a candidate (work authorization, salary,
+// start date). answerFromFaq() builds an offline answer from the profile documents
+// that match the question best (see retrieve.ts). It runs when no live model is reachable.
 
-import { PROFILE } from "./profile.ts";
-import { DOCS, hasSpecificTerms, rankSentences, search, terms, unknownTerms, type Doc, type Hit } from "./retrieve.ts";
+import { introduction, PROFILE } from "./profile.ts";
+import { MODEL_NAME } from "./system-prompt.ts";
+import {
+  DOCS, focusQuery, hasSpecificTerms, mentioned, namedDocs, rankSentences, search, terms, unknownTerms,
+  type Doc, type Hit, type Turn,
+} from "./retrieve.ts";
 
 const NAME = PROFILE.preferredName;
 
@@ -15,14 +22,58 @@ const EMAIL = PROFILE.contacts.find((c) => c.label === "email")?.value ?? "";
 
 /**
  * Questions that every backend answers with fixed text from the profile, never with a model.
- * Work authorization is one: a small model can guess wrong, and a wrong answer costs a candidate.
+ * Work authorization, salary, and start date are here: a model can guess wrong, and a wrong
+ * answer costs a candidate.
  */
-export function policyAnswer(question: string): string | undefined {
-  if (/\b(visa|sponsor\w*|h-?1b|green card|citizen\w*|work authori[sz]\w*|authori[sz]ed to work|work permit|opt)\b/i.test(question)) {
-    return `${NAME} has ${PROFILE.workAuthorization}. He is happy to discuss sponsorship and timing by email at ${EMAIL}.`;
+export function directAnswer(question: string, history: Turn[] = []): string | undefined {
+  const q = question.toLowerCase().replace(/[’']/g, "").replace(/[?!.]+$/, "").trim();
+  const asks: string[] = [];
+  if (/\b(visa|sponsor\w*|h-?1b|green card|citizen\w*|work authori[sz]\w*|authori[sz]ed to work|work permit|opt)\b/.test(q) && !/\bopt (in|out)\b/.test(q)) {
+    asks.push(`${NAME} has ${PROFILE.workAuthorization}. He is happy to discuss sponsorship and timing by email.`);
+  }
+  if (/\b(salary|compensation|pay expectations?|pay range|hourly rate|expected pay)\b/.test(q)) {
+    asks.push(`${NAME} has not published compensation expectations.`);
+  }
+  if (/\b(start date|join date|notice period|available to start|when (?:can|could|would) (?:he|sanjay|you) (?:join|start))\b/.test(q)) {
+    asks.push("His earliest start date is not listed.");
+  }
+  if (/\b(relocat\w*|willing to move|move to|where (?:is he|are you|does he) (?:based|located|live)|located|location|based in)\b/.test(q)) {
+    asks.push(`${NAME} is ${lowerFirst(PROFILE.location)}.`);
+  }
+  if (asks.length) return `${asks.join(" ")} You can reach him at ${EMAIL}.`;
+
+  if (/^(?:whoami|who is sanjay|who are you|tell me about (?:sanjay|yourself|him)|introduce (?:sanjay|yourself)|bio)$/.test(q)) {
+    return introduction("third");
+  }
+  // Demo links: a model guess here sends a visitor to a dead page.
+  if (/\b(demos?|try (?:it |them )?(?:out|online)|try online|hosted|running online|live (?:app|site|version|link))\b/.test(q)) {
+    const asked = namedDocs(question).filter((d) => d.project).map((d) => d.project!);
+    const projects = asked.length ? asked : PROFILE.projects;
+    const lines = projects.flatMap((p) => (p.links ?? []).filter((l) => l.demo).map((l) => `- ${p.name}: ${l.url}`));
+    if (asked.length && !lines.length) {
+      return asked.map((p) => `There is no public demo listed for ${p.name}. The repository is https://${p.repo}`).join("\n");
+    }
+    return `${asked.length ? "Public demo" : "Projects with a public demo"}:\n\n${lines.join("\n")}`;
+  }
+  if (/\b(hobb\w*|outside (?:of )?work|free time|for fun|personal interests?|something personal)\b/.test(q)) {
+    return `Outside work, ${NAME} is ${PROFILE.personalProject}`;
+  }
+  if (/^(hi|hello|hey)( there)?$/.test(q)) {
+    return `Hi! Ask me about ${NAME}'s roles, projects, or skills. For example: which project shows evaluation work?`;
+  }
+  if (/\b(chat|chatbot|assistant|are you (?:an? )?(?:ai|bot|model))\b/.test(q) && /\b(this|you|site)\b/.test(q) && /\b(how|work|works|built|powered|model|which|what)\b/.test(q)) {
+    return `This chat searches ${NAME}'s profile for the roles and projects that match your question. ` +
+      `It sends those facts and up to 4 recent exchanges to ${MODEL_NAME} on Cloudflare Workers AI. ` +
+      "If that is unavailable, it uses an on-device model or answers from the profile search alone.";
+  }
+  if (!history.length && /\b(did i ask|my last question|previous question|were we talking|we talk(?:ed)? about)\b/.test(q)) {
+    return "There is no earlier conversation in this chat. Which role or project would you like to discuss?";
   }
   return undefined;
 }
+
+/** Kept for callers that only need the fixed policy answers. */
+export const policyAnswer = (question: string) => directAnswer(question);
 
 /** Below this BM25 score, a match is too weak to answer from. */
 const MIN_SCORE = 1.2;
@@ -96,9 +147,12 @@ function renderOne(doc: Doc, question: string): string {
       const top = pick(doc, question, 1, 0)[0];
       if (top?.startsWith("Location:")) return `${NAME} is ${lowerFirst(PROFILE.location)}.`;
       if (top?.startsWith("Work authorization:"))
-        return `${NAME} has ${PROFILE.workAuthorization} and is looking for ${PROFILE.targetRoles.join(" and ")} roles.`;
+        return `${NAME} has ${PROFILE.workAuthorization} and is looking for ${PROFILE.targetRoles.map((t) => t.title).join(", ")} roles.`;
       return `${PROFILE.fullName}, ${PROFILE.headline}. ${PROFILE.location}. ${PROFILE.summary} ${PROFILE.workAuthorization}.`;
     }
+    case "career":
+      return `${NAME} is looking for these roles:\n\n${PROFILE.targetRoles
+        .map((t) => `- ${t.title}: ${t.evidence} Example project: ${t.project}.`).join("\n")}`;
     default:
       return doc.sentences.join(" ");
   }
@@ -138,15 +192,21 @@ function names(doc: Doc, question: string): boolean {
   return own.some((t) => t.length > 2 && q.includes(` ${t} `));
 }
 
-export function answerFromFaq(question: string): string {
-  const fixed = policyAnswer(question);
+export function answerFromFaq(asked: string, history: Turn[] = []): string {
+  const fixed = directAnswer(asked, history);
   if (fixed) return fixed;
-  if (isWorkHistoryQuestion(question)) return workHistory();
-  if (/\bprojects?\b/i.test(question) && !hasSpecificTerms(question)) return featuredProjects();
+  if (isWorkHistoryQuestion(asked)) return workHistory();
+  if (/\bprojects?\b/i.test(asked) && !hasSpecificTerms(asked)) return featuredProjects();
 
+  // A follow-up such as "what stack did it use?" searches with the subject of the last turn.
+  const question = focusQuery(asked, history);
+  if (question !== asked && /\b(stack|technolog\w*|tools|built with|languages)\b/i.test(asked)) {
+    const p = mentioned(question)[0]?.project ?? search(question).find((h) => h.doc.project)?.doc.project;
+    if (p) return `${p.name} uses ${p.technologies.join(", ")}.`;
+  }
   const hits = search(question);
   const top = hits[0];
-  const unknown = unknownTerms(question);
+  const unknown = unknownTerms(asked);
   if (!top || top.score < MIN_SCORE) {
     return unknown.length ? `I could not find "${unknown.join(" ")}" in ${NAME}'s profile. ${FALLBACK.split(". ").slice(1).join(". ")}` : FALLBACK;
   }
@@ -181,7 +241,7 @@ export function answerFromFaq(question: string): string {
   // A "which ..." or plural question asks for a list, so the bar is lower.
   const wantsList = /^\s*which\b|\bprojects\b|\bany\b|\bwhere (?:has|have|did)\b/i.test(question);
   const close: Hit[] = hits.filter(
-    (h) => (h.doc.kind === "project" || h.doc.kind === "role") && h.score >= top.score * (wantsList ? 0.35 : 0.6),
+    (h) => (h.doc.kind === "project" || h.doc.kind === "role") && h.score >= top.score * (wantsList ? 0.3 : 0.6),
   );
   if (close.length >= 2 && (wantsList || top.doc.kind === "project" || top.doc.kind === "role")) {
     const items = close.slice(0, 4).map((h) => listItem(h.doc, question));

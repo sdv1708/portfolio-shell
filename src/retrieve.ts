@@ -11,7 +11,7 @@
 
 import { PROFILE, type Project, type Role } from "./profile.ts";
 
-export type DocKind = "project" | "role" | "education" | "skills" | "contact" | "basics";
+export type DocKind = "project" | "role" | "education" | "skills" | "contact" | "basics" | "career" | "personal";
 
 export interface Doc {
   id: string;
@@ -32,6 +32,23 @@ export interface Hit {
   score: number;
 }
 
+/** One earlier question and its answer in the same chat. */
+export interface Turn {
+  question: string;
+  answer: string;
+}
+
+/** The last 4 complete turns, trimmed. Never accept caller-supplied message roles. */
+export function recentTurns(value: unknown): Turn[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(-4).flatMap((turn) =>
+    typeof turn?.question === "string" && typeof turn.answer === "string" &&
+    turn.question.trim() && turn.answer.trim()
+      ? [{ question: turn.question.slice(0, 400), answer: turn.answer.slice(0, 700) }]
+      : [],
+  );
+}
+
 // ---------------------------------------------------------------- text
 
 const STOP = new Set(
@@ -40,7 +57,7 @@ const STOP = new Set(
     "us was we were what when where which whom why will with would you your yours sanjay sanjays dv tell show " +
     "give list describe explain about please any much many more most also just like know " +
     "good best great strongest biggest main favorite proud hardest recent recently lately really used use using " +
-    "show shows whats summarize summarise summary overview kind sort thing things sanjay's ever")
+    "show shows whats summarize summarise summary overview kind sort thing things sanjay's ever should")
     .split(" "),
 );
 
@@ -88,8 +105,8 @@ const SYNONYMS: Record<string, string> = {
   contact: "email linkedin github reach",
   email: "contact",
   reach: "contact email",
-  hire: "contact email",
-  hiring: "contact email",
+  hire: "fit target",
+  hiring: "fit target",
   visa: "authorization opt sponsorship",
   sponsor: "authorization opt sponsorship visa",
   sponsorship: "authorization opt visa",
@@ -98,6 +115,12 @@ const SYNONYMS: Record<string, string> = {
   authorized: "authorization visa opt",
   yourself: "background summary",
   kv: "key value kvctl",
+  postgres: "postgresql",
+  personal: "outside hobby",
+  progress: "in-progress roadmap",
+  online: "demo hosted",
+  demos: "demo hosted online",
+  hosted: "demo online",
   aws: "aws bedrock ecs",
   study: "education degree university",
   studied: "education degree university",
@@ -140,10 +163,28 @@ const SYNONYMS: Record<string, string> = {
 
 /** Terms that say what kind of thing is asked about, not which thing. */
 const GENERIC = new Set(
-  terms("project projects work worked working built build role roles experience job company app application system thing"),
+  terms("project projects work worked working built build role roles experience job company app application system thing employed employer employers employment"),
 );
 
 // ---------------------------------------------------------------- documents
+
+// Names visitors use for a project. They help search but never appear in an answer.
+const PROJECT_ALIASES: Record<string, string> = {
+  "portfolio-shell": "this site chatbot portfolio website assistant",
+  "ai-model-benchmark": "benchmark benchmarking evalscope livecodebench aa-lcr performance studio",
+  "intelligence-copilot": "copilot meeting brief",
+  postmortem: "postmortem post-mortem incident outage on-call",
+  evaltrust: "eval-trust langsmith ragas open source",
+  "concurrent-reservation": "reservation booking hotel",
+  "distributed-kv-store": "kv key value kvctl write-ahead log",
+  "data-structures-algorithms": "dsa neetcode leetcode",
+  "gpt-scratch": "gpt transformer",
+  "project-overrun-advisor": "overrun effort variance",
+  "supply-os-demo": "supply chain inventory planner",
+  "curb-IQ": "parking",
+  "predictive-pantry": "pantry instacart",
+  "literacy-insights": "literacy",
+};
 
 function projectDoc(p: Project, i: number): Doc {
   const status =
@@ -162,7 +203,8 @@ function projectDoc(p: Project, i: number): Doc {
     line: `${p.name} [${p.status}]: ${p.description}`,
     sentences: [p.description, ...p.highlights],
     facts:
-      `${p.name} (${status}). Repository: ${p.repo}. ` +
+      `Portfolio project (not a job) ${p.name}: ${status}. Repository: https://${p.repo}. ` +
+      (p.links?.length ? `Links: ${p.links.map((l) => `${l.label}${l.demo ? " (public demo)" : ""} ${l.url}`).join("; ")}. ` : "") +
       `Technologies: ${p.technologies.join(", ")}. ${p.description} ${p.highlights.join(" ")}`,
     project: p,
   };
@@ -176,7 +218,7 @@ function roleDoc(r: Role, i: number): Doc {
     title: r.company,
     line: `${r.title} at ${r.company} (${r.dates})`,
     sentences: r.achievements,
-    facts: `${r.company}${i === 0 ? " (current role)" : ""}: ${head} ${r.context ?? ""} ${r.achievements.join(" ")}`.replace(/\s+/g, " "),
+    facts: `Job at ${r.company}${i === 0 ? " (current role)" : ""}: ${head} ${r.context ?? ""} ${r.achievements.join(" ")}`.replace(/\s+/g, " "),
     role: r,
   };
 }
@@ -217,9 +259,26 @@ function buildDocs(): Doc[] {
     `${PROFILE.fullName} (goes by ${PROFILE.preferredName}). Headline (not a job title): ${PROFILE.headline}.`,
     `Location: ${PROFILE.location}.`,
     `Work authorization: ${PROFILE.workAuthorization}.`,
-    `Target roles: ${PROFILE.targetRoles.join(", ")}.`,
+    `Target roles: ${PROFILE.targetRoles.map((t) => t.title).join(", ")}.`,
     PROFILE.summary,
   ];
+  const fit = PROFILE.targetRoles.map((t) => `${t.title}: ${t.evidence} Example project: ${t.project}.`);
+  docs.push({
+    id: "career",
+    kind: "career",
+    title: "Target roles",
+    line: PROFILE.targetRoles.map((t) => t.title).join(", "),
+    sentences: fit,
+    facts: `Target roles and the evidence for each (these are roles he is looking for, not past titles): ${fit.join(" ")}`,
+  });
+  docs.push({
+    id: "personal",
+    kind: "personal",
+    title: "Outside work",
+    line: `Outside work, ${PROFILE.preferredName} is ${PROFILE.personalProject}`,
+    sentences: [`Outside work, ${PROFILE.preferredName} is ${PROFILE.personalProject}`],
+    facts: `Outside work: ${PROFILE.personalProject}`,
+  });
   docs.push({
     id: "basics",
     kind: "basics",
@@ -234,14 +293,23 @@ function buildDocs(): Doc[] {
 // Extra search words per document. They help a question find the document but never appear in an answer.
 function hiddenKeys(d: Doc): string {
   if (d.kind === "role" && d.id === "role:0") return "current present now today currently";
-  if (d.kind === "contact") return "contact email reach hire linkedin github phone";
+  if (d.kind === "contact") return "contact email reach linkedin github phone";
   if (d.kind === "basics") return "location relocate relocation anywhere visa sponsorship authorization opt who yourself bio background summary introduce";
   if (d.kind === "education") return "education degree university school study graduate masters bachelor";
   if (d.kind === "skills") return "skills stack technologies tools languages";
+  if (d.kind === "career") return "hire hiring fit suited suitable suit match target looking seeking strengths strength candidate why open roles positions position opportunities thrive apply";
+  if (d.kind === "personal") return "hobby hobbies outside free time fun interests personal weekend motorcycle";
+  if (d.kind === "project") {
+    const demo = d.project!.links?.some((l) => l.demo) ? " demo online try hosted public" : "";
+    return (PROJECT_ALIASES[d.project!.repo.split("/").pop() ?? ""] ?? "") + demo;
+  }
   return "";
 }
 
 export const DOCS: Doc[] = buildDocs();
+
+/** One line per role, newest first. */
+export const workSummary = PROFILE.experience.map((r) => `${r.title} at ${r.company} (${r.dates})`).join("\n");
 
 // ---------------------------------------------------------------- index
 
@@ -333,12 +401,70 @@ export function rankSentences(doc: Doc, question: string): { text: string; score
     .sort((a, b) => b.score - a.score || a.i - b.i);
 }
 
+// ---------------------------------------------------------------- follow-ups
+
+const FOLLOW_UP =
+  /\b(it|its|that|this|those|these|them|they|one|first|second|third|last|more|else|same|there)\b|^\s*(and|why|how so|what about|how about|also)\b/i;
+const ORDINALS = ["first", "second", "third", "fourth"];
+
+// Nickname words too common to name a project on their own in a question.
+const WEAK_ALIASES = new Set("site website portfolio assistant open source booking hotel inventory incident outage planner meeting brief value".split(" "));
+
+/** The projects and employers a question names itself: by name, repository, nickname, or company. */
+export function namedDocs(question: string): Doc[] {
+  const q = ` ${question.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  const has = (phrase: string) => {
+    const p = phrase.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    return p.length > 2 && q.includes(` ${p} `);
+  };
+  return DOCS.filter((d) => {
+    if (d.role) return has(d.role.company.split(/[ (]/)[0]) || has(d.role.company);
+    if (!d.project) return false;
+    const repo = d.project.repo.split("/").pop() ?? "";
+    return has(d.title) || has(repo.replace(/-/g, " ")) ||
+      (PROJECT_ALIASES[repo] ?? "").split(" ").some((a) => a.length > 3 && !WEAK_ALIASES.has(a) && has(a));
+  });
+}
+
+/** Documents named in a text, in the order the text first names them. */
+export function mentioned(text: string): Doc[] {
+  const lower = text.toLowerCase();
+  return DOCS.filter((d) => d.kind === "project" || d.kind === "role")
+    .map((d) => ({ d, at: lower.indexOf(d.title.toLowerCase()) }))
+    .filter((x) => x.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.d);
+}
+
+/**
+ * What a follow-up refers to. "What stack did it use?" or "tell me more about the second one"
+ * refers to the subject of the last turn. Returns undefined for a question that stands alone.
+ */
+export function followUpSubject(question: string, history: Turn[] = []): { query: string; subjects: Doc[] } | undefined {
+  const last = history.at(-1);
+  if (!last || !FOLLOW_UP.test(question)) return undefined;
+  // "The difference between that and Supply OS" keeps both subjects.
+  const comparison = /\b(compare|comparison|difference|differ\w*|versus|vs|unlike)\b/i.test(question);
+  if (namedDocs(question).length && !comparison) return undefined;
+  const named = mentioned(last.answer);
+  const ordinal = ORDINALS.findIndex((w) => new RegExp(`\\b${w}\\b`, "i").test(question));
+  if (ordinal >= 0 && named[ordinal]) return { query: `${named[ordinal].title} ${question}`, subjects: [named[ordinal]] };
+  if (named.length && named.length <= 3) return { query: `${named.map((d) => d.title).join(" ")} ${question}`, subjects: named };
+  const earlier = search(last.question).find((h) => h.doc.kind === "project" || h.doc.kind === "role");
+  return { query: `${last.question} ${question}`, subjects: earlier ? [earlier.doc] : [] };
+}
+
+/** The text to search for a question in a chat, with the subject of a follow-up added. */
+export function focusQuery(question: string, history: Turn[] = []): string {
+  return followUpSubject(question, history)?.query ?? question;
+}
+
 /**
  * The facts to give a live model for one question: the documents that match it best.
  * The basics and contact facts already sit in the system prompt, so they come here only when they match.
  */
-export function contextFor(question: string, max = 5): string {
-  const hits = search(question, max);
+export function contextFor(question: string, history: Turn[] = [], max = 5): string {
+  const hits = search(focusQuery(question, history), max);
   const docs = hits.length ? hits.map((h) => h.doc) : DOCS.filter((d) => d.kind === "role").slice(0, 2);
   return docs.map((d) => `- ${d.facts}`).join("\n");
 }

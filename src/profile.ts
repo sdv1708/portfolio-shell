@@ -23,6 +23,7 @@ export type ProjectStatus =
 export interface ProjectLink {
   label: string;
   url: string;
+  demo?: boolean;
 }
 
 export interface Project {
@@ -57,9 +58,11 @@ export interface Profile {
   preferredName: string;
   headline: string;
   location: string;
+  currentFocus: string;
+  personalProject: string;
   summary: string;
   workAuthorization: string;
-  targetRoles: string[];
+  targetRoles: { title: string; evidence: string; project: string }[];
   contacts: ContactItem[];
   skills: SkillGroup[];
   projects: Project[];
@@ -71,15 +74,44 @@ export const PROFILE: Profile = {
   updatedAt: "2026-12-19",
   fullName: "Sanjay Dari Veerabasappa",
   preferredName: "Sanjay",
-  headline: "Backend + AI engineer",
+  headline: "applied AI and backend engineer",
   location: "Open to work across the US",
+  currentFocus:
+    "building a move-in compliance review application at Virtual Gold as the sole engineer. " +
+    "Each finding links to the exact PDF region or ledger row behind it, and missing evidence " +
+    "is flagged instead of guessed.",
+  personalProject: "turning a motorcycle into a café racer.",
   summary:
     "Applied AI and backend engineer who builds systems that let people check an AI result " +
     "against its evidence: deterministic rule engines, evaluation pipelines, retrieval services, " +
     "event-driven backends, and traceable document review. Currently builds a compliance " +
     "review application at Virtual Gold.",
   workAuthorization: "US work authorization through OPT",
-  targetRoles: ["Backend Engineer", "AI Engineer"],
+  // Order reflects the strength of the examples, not a ranking of job preferences.
+  targetRoles: [
+    {
+      title: "Applied AI Engineer",
+      evidence:
+        "At Connyct, Sanjay shipped a recommendation service that retrieved results with " +
+        "Elasticsearch and used Amazon Bedrock to generate answers. He added checks for " +
+        "relevance, unsupported claims, and latency before release.",
+      project: "Executive Intelligence Copilot",
+    },
+    {
+      title: "Backend Engineer",
+      evidence:
+        "At IQVIA, he built FastAPI services backed by PostgreSQL for roughly 100,000 " +
+        "payment records a month. He also built retry and dead-letter handling for Azure Service Bus.",
+      project: "Concurrent Reservation API",
+    },
+    {
+      title: "ML Infrastructure Engineer",
+      evidence:
+        "His strongest example is model evaluation. In Performance & Quality Lab, he tested " +
+        "when a smaller benchmark could support a release decision and when the full run was necessary.",
+      project: "Performance & Quality Lab",
+    },
+  ],
   contacts: [
     {
       label: "email",
@@ -109,6 +141,7 @@ export const PROFILE: Profile = {
       items: [
         "Python",
         "Java",
+        "TypeScript",
         "SQL",
         "PostgreSQL",
         "MySQL",
@@ -132,7 +165,9 @@ export const PROFILE: Profile = {
       label: "ml / ai",
       items: [
         "LLMs",
-        "RAG",
+        "Retrieval-Augmented Generation (RAG)",
+        "OCR",
+        "FAISS",
         "LangChain",
         "LangGraph",
         "PyTorch",
@@ -174,6 +209,7 @@ export const PROFILE: Profile = {
       links: [
         {
           label: "live Performance Studio",
+          demo: true,
           url: "https://ai-model-quality-challenge-rho.vercel.app/",
         },
         {
@@ -202,7 +238,7 @@ export const PROFILE: Profile = {
           "latency, context, and cost. Analyzed 77 workbooks across 11 anonymous models.",
         "Replayed a frozen two-stage policy on 28 public LiveCodeBench models. A 63-of-315 " +
           "question probe with full-set fallback averaged 43.3% of estimated full-run tokens " +
-          "across 61 thresholds.",
+          "across 61 thresholds. Of 1,708,000 replayed decisions, 601 differed from the full-set result.",
         "In a 1,055-question follow-up at a 0.70 threshold, the 211-question probe made " +
           "82.7% of decisions on its own. With fallback, the policy used 33.8% of the questions " +
           "on average and made one wrong decision in 28,000 offline decisions.",
@@ -215,11 +251,16 @@ export const PROFILE: Profile = {
       ],
     },
     {
-      name: "Postmortem Agent",
+      name: "PostMortem AI",
       repo: "github.com/sdv1708/postmortem",
       status: "featured",
       role: "Creator",
       links: [
+        {
+          label: "hosted incident review demo",
+          demo: true,
+          url: "https://postmortem-frontend-euyq.onrender.com/incidents",
+        },
         {
           label: "multi-pass evaluation and baseline",
           url: "https://github.com/sdv1708/postmortem/pull/52",
@@ -246,11 +287,9 @@ export const PROFILE: Profile = {
           "as assumptions.",
         "A separate falsifier challenges candidate causes with counterevidence and gaps. " +
           "A human finalizes the conclusion and can later append a superseding one.",
-        "Compared multi-pass reasoning with a builder-only baseline. On the recorded " +
-          "deploy-ambiguity fixture, multi-pass passed all 13 checks in 10 recorded calls. " +
-          "The five-call baseline missed challenge and counterevidence coverage.",
-        "Reordered the falsifier prompt to reuse an evidence prefix. A live tuning run " +
-          "recorded 2,304 cached falsifier tokens, up from zero in the baseline run.",
+        "In offline replay, the multi-pass pipeline passed all checks on four synthetic " +
+          "incidents. The builder alone passed one. Three cases explicitly required challenges, " +
+          "and both versions declined to assign a cause when evidence was sparse.",
       ],
     },
     {
@@ -274,6 +313,7 @@ export const PROFILE: Profile = {
         "React",
         "TypeScript",
         "LangGraph",
+        "RAG",
         "FAISS",
         "SQLite",
       ],
@@ -333,7 +373,7 @@ export const PROFILE: Profile = {
           url: "https://github.com/sdv1708/concurrent-reservation/pull/1",
         },
         {
-          label: "passing PostgreSQL CI run",
+          label: "PostgreSQL concurrency tests",
           url: "https://github.com/sdv1708/concurrent-reservation/actions/runs/44661911551",
         },
         {
@@ -358,15 +398,14 @@ export const PROFILE: Profile = {
           "and the hold and booking commit together.",
         "Locks the booking row during Stripe confirmation so duplicate deliveries cannot " +
           "book rooms twice. Added a dry-run, idempotent repair for legacy checkout-night counts.",
-        "Verified the last-room race and concurrent repair against PostgreSQL 16 in a passing " +
-          "workflow on the open CI PR.",
-        "A separate open PR adds expired-hold release and late Stripe payment handling. " +
-          "The merged API includes role-based access, inventory management, and dynamic pricing.",
+        "Tested two guests competing for the last room on PostgreSQL 16. Automatic hold " +
+          "expiry and late payment handling are proposed in a separate pull request.",
       ],
     },
     {
       name: "Portfolio Shell",
       repo: "github.com/sdv1708/portfolio-shell",
+      links: [{ label: "live portfolio", url: "https://portfolio-shell.dvsanjay9.workers.dev/", demo: true }],
       status: "featured",
       role: "Creator",
       technologies: [
@@ -383,8 +422,8 @@ export const PROFILE: Profile = {
       highlights: [
         "Implements terminal input, cursor rendering, command history, tab completion, themes, " +
           "streaming output, and selectable terminal content without xterm.js.",
-        "Selects Gemini Nano when available, otherwise Cloudflare Workers AI, with offline " +
-          "profile Q&A as the final automatic fallback.",
+        "Retrieves relevant profile entries for each question and keeps recent turns in " +
+          "memory for follow-ups. Uses Cloudflare Workers AI, Gemini Nano, or offline answers.",
         "Offers an explicit WebLLM mode for visitors who choose to download and run a local " +
           "model through WebGPU.",
         "Deploys the static application and AI endpoint together through a Cloudflare Worker " +
@@ -421,6 +460,21 @@ export const PROFILE: Profile = {
       ],
     },
     {
+      name: "Supply OS",
+      repo: "github.com/sdv1708/supply-os-demo",
+      status: "additional",
+      technologies: ["Python", "FastAPI", "Pydantic", "SQLite"],
+      description:
+        "A supply planning prototype that shows how a supplier delay or promotion affects " +
+        "stock across two distribution centers. A planner approves changes before they take effect.",
+      highlights: [
+        "Checks proposed delivery dates against quotes from supplier emails and previews " +
+          "inventory transfers using lead times and available stock.",
+        "Includes 24 evaluation cases covering ambiguous dates, product selection, prompt " +
+          "injection, and attempts to approve a plan after inventory has changed.",
+      ],
+    },
+    {
       name: "Distributed Key-Value Store",
       repo: "github.com/sdv1708/distributed-kv-store",
       status: "in-progress",
@@ -451,9 +505,8 @@ export const PROFILE: Profile = {
         "Replays intact records and truncates a damaged tail on startup. Tested recovery " +
           "after forcibly killing the CLI in all three fsync modes and checked randomized " +
           "writes, deletes, and restarts against a dictionary with Hypothesis.",
-        "Documented the next storage milestones (SSTables, Bloom filters, and compaction) " +
-          "and the distributed design for consistent hashing, replication, quorums, and " +
-          "vector-clock conflict resolution.",
+        "Prototyped quorum reads and writes and vector-clock conflict detection. SSTables, " +
+          "Bloom filters, and compaction are planned for the storage engine.",
       ],
     },
     {
@@ -461,7 +514,7 @@ export const PROFILE: Profile = {
       repo: "github.com/sdv1708/gpt-scratch",
       status: "in-progress",
       role: "Creator",
-      technologies: ["Python", "PyTorch"],
+      technologies: ["Python", "NumPy", "PyTorch"],
       description:
         "An in-progress bottom-up implementation of neural-network and transformer " +
         "fundamentals, beginning with manually derived gradients before introducing PyTorch.",
@@ -470,8 +523,8 @@ export const PROFILE: Profile = {
           "functions, explicit backpropagation, multilayer perceptrons, and weight initialization.",
         "Implements LayerNorm, BatchNorm, and RMSNorm with attention to training and inference " +
           "behavior.",
-        "Attention, transformer blocks, tokenization, training, and autoregressive generation " +
-          "remain on the roadmap and are not presented as complete.",
+        "Work on attention and transformer blocks is underway. Tokenization, training, " +
+          "and text generation are planned.",
       ],
     },
     {
@@ -647,3 +700,14 @@ export const PROFILE: Profile = {
     },
   ],
 };
+
+export function introduction(voice: "first" | "third"): string {
+  const first = voice === "first";
+  const subject = first ? "I’m" : "He’s";
+  const identity = first ? `I’m ${PROFILE.fullName},` : `${PROFILE.fullName} is`;
+  return [
+    `${identity} an ${PROFILE.headline}. ${PROFILE.location}.`,
+    `${subject} ${PROFILE.currentFocus}`,
+    `Outside work, ${first ? "I’m" : "he’s"} ${PROFILE.personalProject}`,
+  ].join("\n\n");
+}

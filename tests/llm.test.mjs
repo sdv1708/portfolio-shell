@@ -84,21 +84,17 @@ test("Workers AI distinguishes an interrupted connection from a valid answer", a
   }
 });
 
-test("a local model that cannot open hands chat over to the edge", async () => {
+test("chat prefers Workers AI and uses an on-device model only when the Worker is down", async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   globalThis.window = {
-    LanguageModel: {
-      availability: async () => "available",
-      create: async () => { throw new Error("Session unavailable"); },
-    },
+    LanguageModel: { availability: async () => "available", create: async () => ({}) },
   };
-  globalThis.fetch = async () => Response.json({ ai: true });
   try {
-    const llm = new LLM();
-    assert.equal((await llm.detect()).kind, "gemini-nano");
-    await llm.init();
-    assert.equal(llm.getBackend().kind, "workers-ai");
+    globalThis.fetch = async () => Response.json({ ai: true });
+    assert.equal((await new LLM().detect()).kind, "workers-ai");
+    globalThis.fetch = async () => { throw new Error("offline"); };
+    assert.equal((await new LLM().detect()).kind, "gemini-nano");
   } finally {
     globalThis.window = originalWindow;
     globalThis.fetch = originalFetch;
