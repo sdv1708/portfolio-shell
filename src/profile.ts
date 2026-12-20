@@ -417,17 +417,16 @@ export const PROFILE: Profile = {
         "WebLLM",
       ],
       description:
-        "A framework-free terminal portfolio with a custom DOM terminal emulator and an AI " +
-        "assistant that remains usable across edge, on-device, and offline environments.",
+        "This site: a framework-free portfolio with hand-drawn line figures for each project " +
+        "and an AI assistant that answers from the same profile data as the page.",
       highlights: [
-        "Implements terminal input, cursor rendering, command history, tab completion, themes, " +
-          "streaming output, and selectable terminal content without xterm.js.",
-        "Retrieves relevant profile entries for each question and keeps recent turns in " +
-          "memory for follow-ups. Uses Cloudflare Workers AI, Gemini Nano, or offline answers.",
-        "Offers an explicit WebLLM mode for visitors who choose to download and run a local " +
-          "model through WebGPU.",
-        "Deploys the static application and AI endpoint together through a Cloudflare Worker " +
-          "and GitHub Actions.",
+        "Renders every project, role, and skill from one profile file, with animated line " +
+          "figures drawn on the hairline kernel. The original terminal version stays at /terminal.html.",
+        "Ranks profile entries for each question with BM25 and keeps recent turns in memory for " +
+          "follow-ups. Uses Cloudflare Workers AI (GLM-4.7-Flash), Gemini Nano, or offline answers.",
+        "Answers facts such as work authorization, location, and demo links with fixed text, so " +
+          "a model cannot guess them wrong.",
+        "Deploys the static application and AI endpoint together through a Cloudflare Worker and GitHub Actions.",
       ],
     },
     {

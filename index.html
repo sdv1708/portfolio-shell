@@ -1,25 +1,128 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
-    <title>Sanjay Dari Veerabasappa — Portfolio</title>
-    <meta
-      name="description"
-      content="Explore Sanjay Dari Veerabasappa’s backend and AI engineering work."
-    />
-    <link
-      rel="preconnect"
-      href="https://fonts.googleapis.com"
-    />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body>
-    <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sanjay Dari Veerabasappa · Backend and AI engineer</title>
+<meta name="description" content="Backend and applied AI engineer. Compliance review that traces every finding to its evidence, LLM evaluation, and backends that stay correct under load." />
+<meta name="theme-color" content="#101314" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Sanjay Dari Veerabasappa · Backend and AI engineer" />
+<meta property="og:description" content="AI systems you can audit. Backends that hold under load." />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23101314'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23d3c490'/%3E%3C/svg%3E" />
+<!-- The hairline kernel defines the global HL that the figure modules draw with. -->
+<script src="/hl-kernel.js"></script>
+</head>
+<body>
+<a class="skip" href="#work">Skip to the work</a>
+<nav aria-label="Sections"><div class="wrap">
+  <a class="mark" href="#">Sanjay DV</a>
+  <div class="links"><a href="#work">Work</a><a href="#progress">In progress</a><a href="#experience">Experience</a><a href="#skills">Skills</a><a href="#ask">Ask</a><a href="#contact">Contact</a></div>
+  <button class="ask" type="button" data-open-ask aria-label="Ask about my work (Ctrl+K)" aria-keyshortcuts="Control+K"><span class="live" aria-hidden="true"></span>Ask about my work <span class="kbd" aria-hidden="true"><span class="mod">Ctrl</span><span>K</span></span></button>
+</div></nav>
+
+<main>
+  <header class="wrap hero">
+    <div>
+      <p class="eyebrow">Sanjay Dari Veerabasappa · Backend and AI engineer</p>
+      <h1 id="h1">AI systems you can audit. <span class="dim">Backends that hold under load.</span></h1>
+      <p class="sub">Software engineer at Virtual Gold. I build compliance review that traces every finding to its evidence, LLM evaluation, and model routing, on backends that stay correct under load.</p>
+      <div class="actions"><a class="btn primary" href="#work">See the work</a><a class="btn secondary" data-mail href="#contact">Email me</a></div>
+      <div class="facts" id="facts"></div>
+    </div>
+    <figure class="plate" style="margin:0">
+      <span class="hint chip" style="--c:var(--yellow);--c-ink:var(--yellow-ink)">Now at Virtual Gold</span>
+      <div class="fig" data-vg="packet" aria-label="How the compliance review app reads a lease packet"></div>
+      <figcaption class="foot"><span class="cap">&nbsp;</span><span class="steps"></span></figcaption>
+    </figure>
+  </header>
+
+  <section id="work"><div class="wrap">
+    <div class="sec-head"><h2>Featured work</h2><div class="legend" id="legend"></div></div>
+    <div class="story">
+      <div class="stage plate" id="stage">
+        <div class="slides" id="slides"></div>
+        <div class="foot"><span class="cap" id="stage-cap">&nbsp;</span><span class="steps" id="stage-steps"></span><span class="count" id="stage-count"></span></div>
+      </div>
+      <div class="chapters" id="chapters"></div>
+    </div>
+  </div></section>
+
+  <section id="progress"><div class="wrap">
+    <div class="sec-head"><h2>In progress</h2><span class="note">Built in the open, not finished yet</span></div>
+    <div class="wip" id="wip"></div>
+    <div class="earlier">
+      <h4>Earlier work</h4>
+      <div id="earlier"></div>
+    </div>
+  </div></section>
+
+  <section id="experience"><div class="wrap">
+    <div class="sec-head"><h2>Experience</h2><span class="note" id="roles-note"></span></div>
+    <div class="roles" id="roles"></div>
+    <div class="edu"><h4>Education</h4><ul id="edu"></ul></div>
+  </div></section>
+
+  <section id="skills"><div class="wrap">
+    <div class="sec-head"><h2>Skills</h2><span class="note">Move across a figure to play with it</span></div>
+    <div class="skills" id="skills-grid"></div>
+  </div></section>
+
+  <section id="ask"><div class="wrap">
+    <div class="sec-head"><h2>Ask about my work</h2><span class="note">Answers come from the same profile as this page</span></div>
+    <div class="askband">
+      <div>
+        <p>Ask about a project, a role, or my stack. The assistant uses the best model it can reach, and falls back step by step.</p>
+        <ol class="tiers">
+          <li><i>01</i><span><b>GLM-4.7-Flash on Workers AI</b> at the Cloudflare edge</span></li>
+          <li><i>02</i><span><b>Gemini Nano</b> on your device, in Chrome</span></li>
+          <li><i>03</i><span><b>Offline answers</b> from my profile, with no model</span></li>
+        </ol>
+        <button class="fake-input" type="button" data-open-ask>Ask a question about my work <span class="kbd" aria-hidden="true"><span class="mod">Ctrl</span><span>K</span></span></button>
+        <div class="suggest" data-suggest></div>
+      </div>
+      <figure class="plate" style="margin:0;--hairline-hi:var(--blue)">
+        <div class="fig" data-fig="cascade" aria-label="How the assistant picks a model"></div>
+        <figcaption class="foot"><span class="cap">&nbsp;</span><span class="steps"></span></figcaption>
+      </figure>
+    </div>
+  </div></section>
+</main>
+
+<footer id="contact"><div class="wrap">
+  <div class="contact">
+    <div>
+      <h2>Hiring for backend or AI engineering?</h2>
+      <a class="mail" data-mail></a>
+    </div>
+    <div class="plate"><div class="sfig" data-figure="plug" style="aspect-ratio:4/3"></div></div>
+  </div>
+  <div class="sig" aria-hidden="true">Sanjay Dari Veerabasappa</div>
+  <div class="meta" id="meta"></div>
+</div></footer>
+
+<dialog class="ask-panel" id="ask-panel" aria-labelledby="ap-title">
+  <div class="ap-head">
+    <div>
+      <h2 id="ap-title">Ask about my work</h2>
+      <span class="tier" id="ap-tier"><span class="live" aria-hidden="true"></span><span id="ap-tier-text">Choosing a model</span></span>
+    </div>
+    <div class="ap-tools">
+      <button class="ap-new" type="button" id="ap-new" hidden>New chat</button>
+      <button class="ap-close" type="button" aria-label="Close" data-close-ask>×</button>
+    </div>
+  </div>
+  <div class="ap-log" id="ap-log" aria-live="polite">
+    <div class="ap-empty" id="ap-empty"><h3>Try one of these</h3><div class="suggest" data-suggest></div></div>
+  </div>
+  <form class="ap-compose" id="ap-form">
+    <textarea id="ap-input" rows="1" autofocus placeholder="Ask about projects, roles, or stack" aria-label="Your question" maxlength="2000"></textarea>
+    <button class="ap-send" id="ap-send" type="submit" aria-label="Send" disabled>↑</button>
+  </form>
+  <div class="ap-foot"><span>Answers can be wrong. Check the linked repos.</span><span class="keys"><span class="mod">Ctrl</span>+K toggles · Esc closes</span></div>
+</dialog>
+
+<noscript><p class="wrap">This page draws its projects with JavaScript. The plain profile is on <a href="https://github.com/sdv1708">GitHub</a>.</p></noscript>
+<script type="module" src="/src/site/main.ts"></script>
+</body>
 </html>
