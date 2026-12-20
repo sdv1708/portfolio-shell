@@ -6,7 +6,7 @@
 //
 import { chatMessages, MODEL } from "../src/system-prompt.ts";
 import { directAnswer } from "../src/faq.ts";
-import { recentTurns, type Turn } from "../src/retrieval.ts";
+import { recentTurns, type Turn } from "../src/retrieve.ts";
 
 interface Env {
   // Static Assets binding (configured in wrangler.jsonc).

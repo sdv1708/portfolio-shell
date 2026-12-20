@@ -35,10 +35,10 @@ test("whoami, about and chat provide consistent, distinct introductions", async 
   assert.ok(bio.startsWith("I’m " + PROFILE.fullName));
   assert.ok(bio.includes(PROFILE.location));
   assert.match(bio, /applied AI and backend engineer/);
-  assert.match(bio, /document review tool at Virtual Gold/);
+  assert.match(bio, /compliance review application at Virtual Gold/);
   assert.match(bio, /café racer/);
-  assert.match(about, /IQVIA.*Connyct/);
-  assert.match(about, /PostMortem AI/);
+  assert.match(about, /compliance review application/);
+  assert.match(about, /OPT.*Applied AI Engineer/s);
   const chat = directAnswer("Who is Sanjay?");
   assert.ok(chat.startsWith(PROFILE.fullName + " is"));
   assert.ok(chat.includes(PROFILE.currentFocus));

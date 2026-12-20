@@ -10,7 +10,7 @@
 // multi-hundred-MB download they didn't ask for.
 
 import { chatMessages, MODEL_NAME } from "./system-prompt.ts";
-import { recentTurns, type Turn } from "./retrieval.ts";
+import { recentTurns, type Turn } from "./retrieve.ts";
 import { answerFromFaq, directAnswer } from "./faq.ts";
 
 export type BackendKind = "gemini-nano" | "workers-ai" | "webllm" | "canned";
@@ -295,7 +295,9 @@ export class LLM {
     const session = await lm.create({ initialPrompts: messages.slice(0, -1), signal });
     try {
       let prev = "";
-      for await (const chunk of asyncIterable(session.promptStreaming(userText, { signal }))) {
+      // The last message holds the retrieved facts and the question.
+      const prompt = messages.at(-1)!.content;
+      for await (const chunk of asyncIterable(session.promptStreaming(prompt, { signal }))) {
         const delta = prev && chunk.startsWith(prev) ? chunk.slice(prev.length) : chunk;
         prev += delta;
         yield delta;

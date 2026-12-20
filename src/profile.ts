@@ -71,24 +71,21 @@ export interface Profile {
 }
 
 export const PROFILE: Profile = {
-  updatedAt: "2026-12-14",
+  updatedAt: "2026-12-19",
   fullName: "Sanjay Dari Veerabasappa",
   preferredName: "Sanjay",
   headline: "applied AI and backend engineer",
-  location: "Chicago, IL",
+  location: "Open to work across the US",
   currentFocus:
-    "designing a document review tool at Virtual Gold. If AI misreads a field, " +
-    "a reviewer can jump to the original page, correct the value, and rerun the checks.",
+    "building a move-in compliance review application at Virtual Gold as the sole engineer. " +
+    "Each finding links to the exact PDF region or ledger row behind it, and missing evidence " +
+    "is flagged instead of guessed.",
   personalProject: "turning a motorcycle into a café racer.",
   summary:
-    "I build backend systems that help people check an AI answer against the evidence. " +
-    "At Virtual Gold, I’m designing a document review workflow that uses OCR for routine " +
-    "fields and sends only ambiguous parts of a page to a vision model. " +
-    "When evidence is missing, the rules flag the result as unknown.\n\n" +
-    "At IQVIA, I worked on extracting answers from regulatory documents. At Connyct, " +
-    "I built a recommendation service and tested how well its answers matched the sources it retrieved.\n\n" +
-    "I also built PostMortem AI so on-call engineers can compare possible causes of an outage " +
-    "and inspect the log lines that support or contradict each one.",
+    "Applied AI and backend engineer who builds systems that let people check an AI result " +
+    "against its evidence: deterministic rule engines, evaluation pipelines, retrieval services, " +
+    "event-driven backends, and traceable document review. Currently builds a compliance " +
+    "review application at Virtual Gold.",
   workAuthorization: "US work authorization through OPT",
   // Order reflects the strength of the examples, not a ranking of job preferences.
   targetRoles: [
@@ -136,7 +133,7 @@ export const PROFILE: Profile = {
       value: "github.com/sdv1708",
       href: "https://github.com/sdv1708",
     },
-    { label: "location", value: "Chicago, IL" },
+    { label: "location", value: "Open to work across the US" },
   ],
   skills: [
     {
@@ -608,62 +605,85 @@ export const PROFILE: Profile = {
       title: "Software Engineer - AI",
       dates: "Aug 2026 - Present",
       location: "Remote, USA",
+      context:
+        "Virtual Gold is a data and AI company founded by Inderpal Bhandari, the former " +
+        "Global Chief Data Officer of IBM.",
       achievements: [
-        "Designing an AI-assisted document review workflow that reads routine fields with " +
-          "PDF text, OCR, and templates. Only ambiguous regions go to a vision model.",
-        "Separating model observations from decisions. Versioned rules evaluate typed facts, " +
-          "mark missing evidence as unknown, and produce a trace for each finding.",
-        "Designing the review step so a reviewer can inspect the source region, correct an " +
-          "observation, and rerun the same rules before signing off.",
+        "Designed and built, as the sole engineer, a move-in compliance review application " +
+          "(FastAPI, React 19, TypeScript) for a property-management client. It reads lease PDFs, " +
+          "reconciles them with ledger records, and tests them against versioned rules. Each " +
+          "finding links to the exact PDF region or ledger row behind it.",
+        "Built a dependency-free Python rule engine with three-valued logic, SHA-256-pinned " +
+          "rule releases, and a decision trace for each finding. Missing evidence gives " +
+          "\"Details missing\" and names the missing fact instead of a guess.",
+        "Built a template-based PDF reading pipeline (pdfplumber, pypdfium2) that records an " +
+          "evidence box for every value and caches readings by document and template digest. " +
+          "Designed, but not yet built, selective vision-model reading for hard page regions.",
+        "Shipped 31 PRs with an AI-agent workflow (ADRs, vertical-slice tickets, Claude Code, " +
+          "Codex review) behind an OpenAPI 3.1 contract with 55 operations and CI over 1,800+ tests.",
+        "Prototyped a FastAPI orchestration layer that routes confidential workflows between " +
+          "self-hosted Llama 3.3 70B (Ollama, vLLM) and cloud LLMs through MCP tool calls. It " +
+          "fails closed when the private model is unavailable.",
+        "Built a financial research workflow that combines regulatory filings, real-time market " +
+          "data, Pinecone retrieval, Serper search, and NetworkX relationship analysis.",
       ],
     },
     {
       company: "Connyct - CampusAI",
       title: "Software Engineer Intern - AI",
       dates: "Sep 2025 - Dec 2025",
-      location: "New York, USA",
+      location: "New York, USA / Remote",
       achievements: [
-        "Shipped a retrieval-augmented recommendation service on AWS ECS. It used Elasticsearch " +
-          "for vector retrieval, Redis for caching, and Amazon Bedrock for generation. Team tests " +
-          "met the sub-two-second latency target.",
-        "Established the initial evaluation pipeline with about 30 reference examples, DeepEval " +
+        "Shipped a retrieval-augmented recommendation service on AWS with Amazon Bedrock, " +
+          "Elasticsearch vector retrieval, Redis caching, S3, DynamoDB, and multi-signal ranking. " +
+          "It met the sub-two-second latency target in team testing.",
+        "Established the initial LLM evaluation pipeline: a 60-example golden set, DeepEval " +
           "checks for relevance, groundedness, hallucination risk, latency, and cost, and CI/CD " +
-          "regression gates.",
+          "regression gates that blocked a failing change.",
       ],
     },
     {
-      company: "University of Maryland, Community Preservation Trust",
+      company: "UMD Community Preservation Trust",
       title: "Software Development Engineer",
       dates: "Feb 2025 - Dec 2025",
       location: "College Park, Maryland, USA",
       achievements: [
-        "Led backend development and React integration for a multi-tenant rental portal " +
-          "designed for a 15K+ member university community. Built Flask and MySQL services with " +
-          "JWT authentication and role-based access for applicants and administrators.",
-        "Worked with the client on new features and deployment as the portal digitized " +
+        "Led backend development on a five-person team. Built Flask APIs and React integrations " +
+          "with MySQL, JWT authentication, and role-based access for a rental and administration " +
+          "platform built for a 15K+ member university community.",
+        "Served as a technical point of contact on client calls. Turned feature requests into " +
+          "Flask and React workflows and explained deployment changes as the platform digitized " +
           "paper and email workflows.",
       ],
     },
     {
-      company: "IQVIA",
-      title: "Software Development Engineer - AI and Backend",
+      company: "IQVIA (Fortune 250)",
+      title: "Software Development Engineer - AI & Backend",
       dates: "Mar 2022 - Jul 2024",
       location: "North Carolina, USA",
       context:
         "IQVIA Regulatory Intelligence covers 350K+ regulatory documents across 110+ countries, " +
         "regions, and international organizations.",
       achievements: [
-        "Improved regulatory Q&A extraction accuracy from approximately 55% to 95% by " +
-          "integrating GPT-3.5 with Azure Functions and Blob Storage.",
-        "Added document eligibility rules, contributed to Elasticsearch search and export, " +
-          "and streamed historical documents to Azure Blob Storage in chunks to bound memory use.",
-        "For the payments platform, added OCR and confidence-based routing to an Airflow pipeline. " +
-          "About 30% of tested documents could skip Donut inference.",
+        "Improved regulatory Q&A extraction accuracy from approximately 55% to 95% by moving " +
+          "an internal NER workflow to GPT-3.5 on Azure Functions and Blob Storage.",
+        "Built rules-based filtering that kept receipts, unsupported languages, and irrelevant " +
+          "files out of Q&A extraction, and developed topic-modeling, Elasticsearch search, and " +
+          "Excel export features.",
+        "Restored accurate search results by correcting Elasticsearch filter logic and tracing " +
+          "a frontend response-handling defect with the frontend engineer.",
+        "Streamed historical documents into Azure Blob Storage in chunks, with bounded memory, " +
+          "timeouts, and failure handling.",
+        "For the payments platform, added OCR and confidence-based routing (Tesseract, OpenCV, " +
+          "regex) to an Airflow pipeline for Mandarin invoices. About 30% of tested documents " +
+          "skipped Donut inference.",
         "Built Azure Service Bus components with retries and dead-letter handling and a webhook " +
           "that triggered downstream extraction after digitization. Observed throughput reached " +
           "roughly 3K messages per second.",
         "Built FastAPI and SQLAlchemy services backed by PostgreSQL for roughly 100K monthly " +
           "payment records, delivering transaction totals, outstanding balances, and revenue KPIs.",
+        "Operated AKS-hosted services with Kubernetes, Helm, and Azure Container Registry, and " +
+          "reduced unnecessary Azure spend by finding and decommissioning a redundant environment.",
       ],
     },
   ],
@@ -671,7 +691,7 @@ export const PROFILE: Profile = {
     {
       degree: "Master of Science in Information Systems",
       institution: "University of Maryland, Robert H. Smith School of Business",
-      graduation: "2026",
+      graduation: "Jan 2026",
     },
     {
       degree: "Bachelor of Science in Electronics Engineering",
@@ -686,7 +706,7 @@ export function introduction(voice: "first" | "third"): string {
   const subject = first ? "I’m" : "He’s";
   const identity = first ? `I’m ${PROFILE.fullName},` : `${PROFILE.fullName} is`;
   return [
-    `${identity} an ${PROFILE.headline} based in ${PROFILE.location}.`,
+    `${identity} an ${PROFILE.headline}. ${PROFILE.location}.`,
     `${subject} ${PROFILE.currentFocus}`,
     `Outside work, ${first ? "I’m" : "he’s"} ${PROFILE.personalProject}`,
   ].join("\n\n");

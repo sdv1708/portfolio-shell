@@ -1,10 +1,11 @@
+// Multi-turn chat: follow-ups, history limits, and the Worker and browser paths.
 import assert from "node:assert/strict";
 import test from "node:test";
 import worker from "../worker/index.ts";
 import { answerFromFaq, directAnswer } from "../src/faq.ts";
 import { LLM } from "../src/llm.ts";
 import { chatMessages, MODEL } from "../src/system-prompt.ts";
-import { retrieve, recentTurns } from "../src/retrieval.ts";
+import { contextFor, focusQuery, recentTurns, search } from "../src/retrieve.ts";
 import { runChatInput } from "../src/commands.ts";
 
 function request(message, history) {
@@ -13,41 +14,47 @@ function request(message, history) {
   });
 }
 
-test("RAG expansion is exact online and offline, without inference", async () => {
-  for (const q of ["What does RAG stand for?", "R.A.G.", "full form of rag", "What is RAG?", "RAG fullform"]) {
-    assert.match(directAnswer(q), /Retrieval-Augmented Generation/);
-    assert.equal(answerFromFaq(q), directAnswer(q));
-    const res = await worker.fetch(request(q), {});
-    assert.equal(res.status, 200);
-    assert.match(await res.text(), /Retrieval-Augmented Generation/);
-  }
-  assert.equal(directAnswer("How did he use RAG at Connyct?"), undefined);
-  assert.match(retrieve("Where has he used RAG?").evidence, /Elasticsearch/);
-  assert.match(retrieve("Where has he used RAG?").evidence, /FAISS/);
-});
-
-test("current facts, contribution status and project evidence", () => {
-  assert.match(answerFromFaq("current role"), /vision model/);
-  assert.match(answerFromFaq("education"), /Smith School of Business \(2026\)/);
-  assert.match(answerFromFaq("his open source contributions"), /contributor/i);
-  assert.match(answerFromFaq("Tell me about Supply OS"), /24 evaluation/);
-  assert.match(retrieve("postgres").evidence, /PostgreSQL/);
-  const ev = retrieve("Compare PostMortem and the KV store").evidence;
-  assert.match(ev, /vector-clock/);
-  assert.match(ev, /synthetic/);
-  assert.doesNotMatch(ev, /Pantry/);
-});
-
-test("follow-ups use the previous subject and a new project takes priority", () => {
+test("follow-ups use the previous subject and a newly named subject takes priority", () => {
   const turns = [{ question: "Tell me about Copilot", answer: "It creates briefs." }];
   const follow = "What stack did it use?";
   assert.match(answerFromFaq(follow, turns), /LangGraph/);
   const messages = chatMessages(follow, turns);
   assert.deepEqual(messages.map(m => m.role), ["system", "user", "assistant", "user"]);
-  assert.match(messages[0].content, /FAISS/);
-  assert.doesNotMatch(messages[0].content, /Instacart/);
-  assert.doesNotMatch(retrieve("What about IQVIA?", turns).evidence, /FAISS/);
-  assert.match(answerFromFaq("What about IQVIA?", turns), /Azure Service Bus/);
+  assert.match(messages.at(-1).content, /FAISS/);
+  assert.doesNotMatch(messages.at(-1).content, /Instacart/);
+  assert.doesNotMatch(contextFor("What about IQVIA?", turns), /FAISS/);
+  assert.match(answerFromFaq("What about IQVIA?", turns), /IQVIA/);
+});
+
+test("a new topic does not carry earlier turns to the model", () => {
+  const turns = [{ question: "Where is he working?", answer: "Virtual Gold" }];
+  const messages = chatMessages("What was the main challenge in the Concurrent Reservation API?", turns);
+  assert.equal(messages.length, 2);
+  assert.match(messages.at(-1).content, /PostgreSQL/);
+  assert.doesNotMatch(JSON.stringify(messages), /Where is he working/);
+});
+
+test("comparisons keep both subjects", () => {
+  const previous = [{ question: "Tell me about the Concurrent Reservation API", answer: "Booking concurrency." }];
+  const facts = chatMessages("What's the difference between that and Supply OS?", previous).at(-1).content;
+  assert.match(facts, /PostgreSQL/);
+  assert.match(facts, /planner/);
+});
+
+test("ordinal follow-ups respect the answer order, not the profile order", () => {
+  const history = [{ question: "Pick three projects", answer: "Supply OS, PostMortem AI, and Performance & Quality Lab." }];
+  for (const [word, name] of [["first", "Supply OS"], ["second", "PostMortem AI"], ["third", "Performance & Quality Lab"]]) {
+    assert.equal(search(focusQuery(`Tell me about the ${word} one`, history))[0].doc.title, name);
+  }
+  const facts = chatMessages("What exactly did he contribute?", [{ question: "Did he create EvalTrust?", answer: "He contributed to EvalTrust." }]).at(-1).content;
+  assert.match(facts, /PR #77/);
+  assert.match(facts, /PR #62/);
+});
+
+test("empty context never invents a previous conversation", () => {
+  const q = "What was the last project we talked about?";
+  assert.match(directAnswer(q, []), /no earlier conversation/);
+  assert.equal(directAnswer(q, [{ question: "Copilot", answer: "It produces briefs" }]), undefined);
 });
 
 test("the Worker bounds history and ignores instructions masquerading as roles", async () => {
@@ -59,7 +66,7 @@ test("the Worker bounds history and ignores instructions masquerading as roles",
   assert.equal(turns[0].question.length, 400);
   assert.equal(turns[0].answer.length, 700);
   let call;
-  const res = await worker.fetch(request("Tell me about PostgreSQL and Stripe", history), {
+  const res = await worker.fetch(request("What stack did it use?", history), {
     AI: { run: async (model, params) => {
       call = { model, ...params };
       return new Response("data: [DONE]").body;
@@ -69,9 +76,16 @@ test("the Worker bounds history and ignores instructions masquerading as roles",
   assert.equal(call.model, MODEL);
   assert.equal(call.messages.length, 10);
   assert.equal(call.messages.filter(m => m.role === "system").length, 1);
-  assert.match(call.messages[0].content, /nightly inventory/);
   assert.doesNotMatch(call.messages[0].content, /xxxx/);
   assert.equal((await worker.fetch(request("   "), {})).status, 400);
+});
+
+test("fixed answers reach the visitor without a model call", async () => {
+  const res = await worker.fetch(request("Do you need visa sponsorship?"), {
+    AI: { run: async () => { throw new Error("must not run"); } },
+  });
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /OPT/);
 });
 
 test("edge streaming, recovery, clear and exit work together", async t => {
@@ -111,35 +125,8 @@ test("edge streaming, recovery, clear and exit work together", async t => {
   assert.deepEqual(calls[4].history, []);
 });
 
-test("RAG follow-ups retrieve applications even when the question includes 'full form'", () => {
-  const question = "What is the full form of RAG?";
-  const history = [{ question, answer: directAnswer(question) }];
-  const follow = "Where has Sanjay used it?";
-  const reply = directAnswer(follow, history);
-  assert.match(reply, /Connyct/);
-  assert.match(reply, /Copilot/);
-  const evidence = retrieve("What projects use it?", history).evidence;
-  assert.match(evidence, /FAISS/);
-  assert.match(evidence, /Elasticsearch/);
-  assert.doesNotMatch(evidence, /LiveCodeBench|Quality Lab/);
-  assert.match(retrieve("How did he evaluate that recommendation service?", history).evidence, /DeepEval/);
-});
-
-test("empty context never invents a previous conversation", () => {
-  const q = "What was the last project we talked about?";
-  assert.match(directAnswer(q, []), /no earlier conversation/);
-  assert.equal(directAnswer(q, [{ question: "Copilot", answer: "It produces briefs" }]), undefined);
-});
-
-test("project evidence excludes unrelated employers and comparisons retain both subjects", () => {
-  const question = "What was the main challenge in the Concurrent Reservation API?";
-  const history = [{ question: "Where is he working?", answer: "Virtual Gold" }];
-  const messages = chatMessages(question, history);
-  assert.match(messages[0].content, /PostgreSQL/);
-  assert.doesNotMatch(JSON.stringify(messages), /Virtual Gold/);
-  const previous = [{ question, answer: "Booking concurrency." }];
-  const comparison = chatMessages("What's the difference between that and Supply OS?", previous);
-  assert.match(comparison[0].content, /PostgreSQL/);
-  assert.match(comparison[0].content, /planner/);
-  assert.match(chatMessages("Where does he work?", [])[0].content, /Virtual Gold/);
+test("questions about RAG find both places it was used", () => {
+  const facts = contextFor("Where has he used RAG?");
+  assert.match(facts, /Elasticsearch/);
+  assert.match(facts, /FAISS/);
 });

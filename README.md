@@ -11,19 +11,26 @@ The terminal, offline answers, and Worker use `src/profile.ts`. Update that file
 its revision date when a project or role changes. There is no separate search
 index to upload. This site does not automatically sync GitHub.
 
-1. Common facts such as the expansion of RAG are answered directly.
-2. For other questions, the Worker retrieves profile entries by name, alias,
-   and frequency-weighted keyword overlap. It passes selected evidence and up
-   to four recent question/answer pairs to [GLM-4.7-Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/).
-   Inference uses the [Workers AI allowance](https://developers.cloudflare.com/workers-ai/platform/pricing/).
-   Retrieval requires no database, API key, or embedding calls.
-3. If the Worker probe fails, an installed Gemini Nano can run locally.
-   A failed live reply falls back to profile search for that turn. The next
-   question can use the live backend again.
+1. Some questions get fixed text on every backend, because a model guess there
+   can cost a candidate: work authorization, salary, and start date.
+2. For other questions, `src/retrieve.ts` scores every profile entry (each role,
+   project, skill group, education, contact, target roles) with BM25 keyword
+   ranking, light stemming, and a small synonym table. A follow-up such as
+   "what stack did it use?" searches with the subject of the last turn.
+3. The Worker passes the best entries and, for a follow-up, up to four recent
+   question/answer pairs to [GLM-4.7-Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/).
+   For a question about a tool, the prompt also states which roles and projects
+   name that tool. Retrieval needs no database, API key, or embedding calls.
+4. If the Worker probe fails, an installed Gemini Nano runs locally with the
+   same prompt. A failed live reply falls back to offline answers built from the
+   same retrieval. A question about something the profile does not hold says so.
 
 Conversation context lives in memory. `/clear` and `/exit` reset it. Shell input
-history is separate. The Worker reconstructs the system prompt from the profile
-on every request and stores no conversations.
+history is separate. The Worker rebuilds the system prompt from the profile on
+every request and stores no conversations.
+
+To check live answers on your machine, run `npx wrangler dev --port 8787`, then
+`node scripts/ask-worker.mjs`.
 
 **WebLLM is opt-in only.** In chat, `/local` downloads a ~0.9GB Llama-3.2-1B to
 run fully in the browser — for visitors who want 100% private/offline inference.

@@ -5,7 +5,7 @@ import type { Terminal } from "./terminal.ts";
 import type { LLM } from "./llm.ts";
 import { isThemeName, themeNames } from "./themes.ts";
 import { introduction, PROFILE, type ProjectStatus } from "./profile.ts";
-import { workSummary } from "./retrieval.ts";
+import { workSummary } from "./retrieve.ts";
 import { isWorkHistoryQuestion } from "./faq.ts";
 
 export interface Ctx {

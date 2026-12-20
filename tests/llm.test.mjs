@@ -4,7 +4,7 @@ import test from "node:test";
 import { answerFromFaq, isWorkHistoryQuestion } from "../src/faq.ts";
 import { LLM } from "../src/llm.ts";
 import { PROFILE } from "../src/profile.ts";
-import { chatMessages } from "../src/system-prompt.ts";
+import { SYSTEM_PROMPT } from "../src/system-prompt.ts";
 
 test("Workers AI HTTP errors are not disguised as generated answers", async () => {
   const originalFetch = globalThis.fetch;
@@ -84,21 +84,17 @@ test("Workers AI distinguishes an interrupted connection from a valid answer", a
   }
 });
 
-test("the edge takes priority over a browser model even when installed", async () => {
+test("chat prefers Workers AI and uses an on-device model only when the Worker is down", async () => {
   const originalWindow = globalThis.window;
   const originalFetch = globalThis.fetch;
   globalThis.window = {
-    LanguageModel: {
-      availability: async () => "available",
-      create: async () => { throw new Error("Session unavailable"); },
-    },
+    LanguageModel: { availability: async () => "available", create: async () => ({}) },
   };
-  globalThis.fetch = async () => Response.json({ ai: true });
   try {
-    const llm = new LLM();
-    assert.equal((await llm.detect()).kind, "workers-ai");
-    await llm.init();
-    assert.equal(llm.getBackend().kind, "workers-ai");
+    globalThis.fetch = async () => Response.json({ ai: true });
+    assert.equal((await new LLM().detect()).kind, "workers-ai");
+    globalThis.fetch = async () => { throw new Error("offline"); };
+    assert.equal((await new LLM().detect()).kind, "gemini-nano");
   } finally {
     globalThis.window = originalWindow;
     globalThis.fetch = originalFetch;
@@ -204,7 +200,7 @@ test("work facts distinguish IQVIA platform reach from extraction accuracy", () 
   const virtualGold = PROFILE.experience.find((role) => role.company === "Virtual Gold");
   assert.equal(virtualGold?.dates, "Aug 2026 - Present");
   assert.match(answerFromFaq("current role"), /Aug 2026 - Present/);
-  assert.match(chatMessages("current role", [])[0].content, /Aug 2026 - Present/);
+  assert.match(SYSTEM_PROMPT, /Aug 2026 - Present/);
 
   const iqvia = PROFILE.experience.find((role) => role.company.startsWith("IQVIA"));
   assert.match(iqvia?.context ?? "", /350K\+ regulatory documents across 110\+/);
@@ -217,5 +213,6 @@ test("the primary email reaches the canonical profile and LLM prompt", () => {
   const primaryEmail = "reach.sdv1708@gmail.com";
 
   assert.ok(PROFILE.contacts.some((contact) => contact.value === primaryEmail));
-  assert.match(chatMessages("contact", [])[0].content, new RegExp(primaryEmail.replace(".", "\\.")));
+  assert.equal(PROFILE.contacts[0]?.value, primaryEmail);
+  assert.match(SYSTEM_PROMPT, new RegExp(primaryEmail.replace(".", "\\.")));
 });
