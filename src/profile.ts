@@ -68,28 +68,28 @@ export interface Profile {
 }
 
 export const PROFILE: Profile = {
-  updatedAt: "2026-11-26",
+  updatedAt: "2026-12-19",
   fullName: "Sanjay Dari Veerabasappa",
   preferredName: "Sanjay",
   headline: "Backend + AI engineer",
-  location: "Chicago, IL",
+  location: "Open to work across the US",
   summary:
-    "Backend and AI engineer building hybrid model routing and financial research " +
-    "workflows at Virtual Gold. Experienced in production RAG, LLM evaluation, document " +
-    "intelligence, event-driven services, and data-intensive APIs across AWS, Azure, and " +
-    "hybrid on-premises/cloud environments.",
+    "Applied AI and backend engineer who builds systems that let people check an AI result " +
+    "against its evidence: deterministic rule engines, evaluation pipelines, retrieval services, " +
+    "event-driven backends, and traceable document review. Currently builds a compliance " +
+    "review application at Virtual Gold.",
   workAuthorization: "US work authorization through OPT",
   targetRoles: ["Backend Engineer", "AI Engineer"],
   contacts: [
     {
       label: "email",
-      value: "sanjaydv@umd.edu",
-      href: "mailto:sanjaydv@umd.edu",
+      value: "reach.sdv1708@gmail.com",
+      href: "mailto:reach.sdv1708@gmail.com",
     },
     {
       label: "email (alt)",
-      value: "reach.sdv1708@gmail.com",
-      href: "mailto:reach.sdv1708@gmail.com",
+      value: "sanjaydv@umd.edu",
+      href: "mailto:sanjaydv@umd.edu",
     },
     {
       label: "linkedin",
@@ -101,7 +101,7 @@ export const PROFILE: Profile = {
       value: "github.com/sdv1708",
       href: "https://github.com/sdv1708",
     },
-    { label: "location", value: "Chicago, IL" },
+    { label: "location", value: "Open to work across the US" },
   ],
   skills: [
     {
@@ -421,23 +421,6 @@ export const PROFILE: Profile = {
       ],
     },
     {
-      name: "Clinical Decision Support System",
-      repo: "github.com/sdv1708/Diagnostic-Stack",
-      status: "in-progress",
-      role: "Creator",
-      technologies: ["Google ADK", "Gemini", "A2A", "MCP", "RAG", "Cloud Run"],
-      description:
-        "An in-progress multi-agent clinical decision-support prototype that coordinates " +
-        "symptom intake and laboratory interpretation to draft ranked differential diagnoses.",
-      highlights: [
-        "Uses a coordinator pattern to delegate intake and laboratory synthesis to specialist " +
-          "agents rather than relying on one unconstrained prompt.",
-        "Includes tool interfaces, responsible-AI guardrails, observability, evaluation " +
-          "scaffolding, and deployment infrastructure.",
-        "Targets eval-gated CI/CD so response-quality regressions can block releases.",
-      ],
-    },
-    {
       name: "Distributed Key-Value Store",
       repo: "github.com/sdv1708/distributed-kv-store",
       status: "in-progress",
@@ -569,24 +552,41 @@ export const PROFILE: Profile = {
       title: "Software Engineer - AI",
       dates: "Aug 2026 - Present",
       location: "Remote, USA",
+      context:
+        "Virtual Gold is a data and AI company founded by Inderpal Bhandari, the former " +
+        "Global Chief Data Officer of IBM.",
       achievements: [
+        "Designed and built, as the sole engineer, a move-in compliance review application " +
+          "(FastAPI, React 19, TypeScript) for a property-management client. It reads lease PDFs, " +
+          "reconciles them with ledger records, and tests them against versioned rules. Each " +
+          "finding links to the exact PDF region or ledger row behind it.",
+        "Built a dependency-free Python rule engine with three-valued logic, SHA-256-pinned " +
+          "rule releases, and a decision trace for each finding. Missing evidence gives " +
+          "\"Details missing\" and names the missing fact instead of a guess.",
+        "Built a template-based PDF reading pipeline (pdfplumber, pypdfium2) that records an " +
+          "evidence box for every value and caches readings by document and template digest. " +
+          "Designed, but not yet built, selective vision-model reading for hard page regions.",
+        "Shipped 31 PRs with an AI-agent workflow (ADRs, vertical-slice tickets, Claude Code, " +
+          "Codex review) behind an OpenAPI 3.1 contract with 55 operations and CI over 1,800+ tests.",
         "Prototyped a FastAPI orchestration layer that routes confidential workflows between " +
-          "self-hosted Llama 3.3 70B via Ollama and vLLM and cloud LLMs, with MCP tool calls.",
-        "Built a financial and competitive research workflow combining 10-K and 10-Q filings, " +
-          "live market data, Pinecone retrieval, Serper search, and NetworkX entity relationships.",
+          "self-hosted Llama 3.3 70B (Ollama, vLLM) and cloud LLMs through MCP tool calls. It " +
+          "fails closed when the private model is unavailable.",
+        "Built a financial research workflow that combines regulatory filings, real-time market " +
+          "data, Pinecone retrieval, Serper search, and NetworkX relationship analysis.",
       ],
     },
     {
       company: "Connyct - CampusAI",
       title: "Software Engineer Intern - AI",
       dates: "Sep 2025 - Dec 2025",
-      location: "New York, USA",
+      location: "New York, USA / Remote",
       achievements: [
-        "Built an AWS recommendation workflow with Amazon Bedrock, Elasticsearch vector retrieval, " +
-          "Redis caching, and multi-signal ranking. It met the sub-two-second target in team testing.",
-        "Established the initial evaluation pipeline with about 30 reference examples, DeepEval " +
+        "Shipped a retrieval-augmented recommendation service on AWS with Amazon Bedrock, " +
+          "Elasticsearch vector retrieval, Redis caching, S3, DynamoDB, and multi-signal ranking. " +
+          "It met the sub-two-second latency target in team testing.",
+        "Established the initial LLM evaluation pipeline: a 60-example golden set, DeepEval " +
           "checks for relevance, groundedness, hallucination risk, latency, and cost, and CI/CD " +
-          "regression gates.",
+          "regression gates that blocked a failing change.",
       ],
     },
     {
@@ -595,33 +595,42 @@ export const PROFILE: Profile = {
       dates: "Feb 2025 - Dec 2025",
       location: "College Park, Maryland, USA",
       achievements: [
-        "Led backend development and React integration for a rental and administration portal " +
-          "designed for a 15K+ member university community. Built Flask and MySQL services with " +
-          "JWT authentication and role-based access for applicants and administrators.",
-        "Worked with the client on new features and deployment as the portal digitized " +
+        "Led backend development on a five-person team. Built Flask APIs and React integrations " +
+          "with MySQL, JWT authentication, and role-based access for a rental and administration " +
+          "platform built for a 15K+ member university community.",
+        "Served as a technical point of contact on client calls. Turned feature requests into " +
+          "Flask and React workflows and explained deployment changes as the platform digitized " +
           "paper and email workflows.",
       ],
     },
     {
       company: "IQVIA (Fortune 250)",
-      title: "Software Development Engineer - AI and Backend",
+      title: "Software Development Engineer - AI & Backend",
       dates: "Mar 2022 - Jul 2024",
       location: "North Carolina, USA",
       context:
         "IQVIA Regulatory Intelligence covers 350K+ regulatory documents across 110+ countries, " +
         "regions, and international organizations.",
       achievements: [
-        "Improved regulatory Q&A extraction accuracy from approximately 55% to 95% by " +
-          "integrating GPT-3.5 with Azure Functions and Blob Storage.",
-        "Added document eligibility rules, contributed to Elasticsearch search and export, " +
-          "and streamed historical documents to Azure Blob Storage in chunks to bound memory use.",
-        "For the payments platform, added OCR and rules-based routing to an Airflow pipeline. " +
-          "About 30% of tested documents could skip Donut inference.",
+        "Improved regulatory Q&A extraction accuracy from approximately 55% to 95% by moving " +
+          "an internal NER workflow to GPT-3.5 on Azure Functions and Blob Storage.",
+        "Built rules-based filtering that kept receipts, unsupported languages, and irrelevant " +
+          "files out of Q&A extraction, and developed topic-modeling, Elasticsearch search, and " +
+          "Excel export features.",
+        "Restored accurate search results by correcting Elasticsearch filter logic and tracing " +
+          "a frontend response-handling defect with the frontend engineer.",
+        "Streamed historical documents into Azure Blob Storage in chunks, with bounded memory, " +
+          "timeouts, and failure handling.",
+        "For the payments platform, added OCR and confidence-based routing (Tesseract, OpenCV, " +
+          "regex) to an Airflow pipeline for Mandarin invoices. About 30% of tested documents " +
+          "skipped Donut inference.",
         "Built Azure Service Bus components with retries and dead-letter handling and a webhook " +
           "that triggered downstream extraction after digitization. Observed throughput reached " +
           "roughly 3K messages per second.",
         "Built FastAPI and SQLAlchemy services backed by PostgreSQL for roughly 100K monthly " +
           "payment records, delivering transaction totals, outstanding balances, and revenue KPIs.",
+        "Operated AKS-hosted services with Kubernetes, Helm, and Azure Container Registry, and " +
+          "reduced unnecessary Azure spend by finding and decommissioning a redundant environment.",
       ],
     },
   ],
@@ -629,7 +638,7 @@ export const PROFILE: Profile = {
     {
       degree: "Master of Science in Information Systems",
       institution: "University of Maryland, Robert H. Smith School of Business",
-      graduation: "Dec 2025",
+      graduation: "Jan 2026",
     },
     {
       degree: "Bachelor of Science in Electronics Engineering",

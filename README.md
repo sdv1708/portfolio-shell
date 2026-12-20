@@ -11,7 +11,7 @@ Cloudflare Worker that also exposes one edge AI route, so `ask` works for
 and it always returns *something* instantly:
 
 1. **Gemini Nano** — Chrome Prompt API, on-device, zero download.
-2. **Cloudflare Workers AI** — Llama 3.1 at the edge, instant, no API key
+2. **Cloudflare Workers AI** — GLM-4.7-Flash at the edge, instant, no API key
    (first-party binding), free-tier friendly. The default for most visitors.
 3. **Canned Q&A** — offline string matching over common questions. Last resort
    when neither of the above is reachable (e.g. local `vite preview`).

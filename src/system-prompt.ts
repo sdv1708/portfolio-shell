@@ -1,30 +1,83 @@
-// Shared system prompt used by the browser LLM layer and Cloudflare Worker.
+// Shared prompts for the browser LLM layer and the Cloudflare Worker.
 // Keep this module free of DOM and Worker-specific APIs.
+//
+// The system prompt holds the rules and a few core facts. Each question then
+// carries the profile documents that match it best (see retrieve.ts), so a
+// small model reads a short, relevant context instead of the whole profile.
 
 import { PROFILE } from "./profile.ts";
+import { DOCS, contextFor, terms } from "./retrieve.ts";
 
-export const SYSTEM_PROMPT = `You are an AI assistant embedded in ${
-  PROFILE.preferredName
-}'s portfolio terminal.
+const core = [
+  DOCS.find((d) => d.kind === "basics")!.facts,
+  DOCS.find((d) => d.kind === "contact")!.facts,
+  `Roles: ${DOCS.filter((d) => d.kind === "role").map((d) => d.line).join("; ")}.`,
+].join("\n");
 
-Answer questions about ${PROFILE.preferredName} using only the PROFILE data below. If the data
-does not contain an answer, say that you do not know. Never invent or infer dates, metrics,
-employment, education, skills, contact details, work authorization, or project claims.
-Keep platform coverage separate from personal contributions and from evaluation results.
+export const SYSTEM_PROMPT = `You are an AI assistant on ${PROFILE.preferredName}'s portfolio site.
 
-Use compact, terminal-friendly plain text. Never use Markdown headers, tables, bold markers,
-or code fences. For a direct factual question, answer in one short paragraph. For a question
-that asks for multiple projects, roles, skills, or comparisons, write one brief introductory
-sentence, a blank line, then one item per line beginning with "- ". Keep the full answer focused
-and do not dump the full profile unless the visitor explicitly asks for it.
+Answer questions about ${PROFILE.preferredName} using only the CORE FACTS below and the PROFILE FACTS
+that come with each question. Always write about ${PROFILE.preferredName} in the third person ("he"),
+never as "I". Visitors may write "you"; they mean ${PROFILE.preferredName}.
 
-When asked about projects, select 3 to 5 entries most relevant to the visitor's question unless
-they request a complete list. Format each item as "- Project Name [status]: concise explanation."
-Preserve each project's status: never describe an in-progress project as complete, and
-distinguish open-source contributions from projects ${PROFILE.preferredName} created. Mention
-concrete highlights and technologies only when they help answer the question.
+Accuracy rules:
+- Never invent or infer dates, metrics, employment, education, skills, contact details, work
+  authorization, or project claims.
+- Tie each fact only to the role or project whose facts contain it. Say a tool was used in a role
+  only if that role's facts name the tool.
+- Never add words of degree or praise such as "extensively", "expert", or "deep" that the facts
+  do not use.
+- Keep platform coverage separate from personal contributions and from evaluation results.
+- Never describe an in-progress project as complete. Distinguish open-source contributions from
+  projects ${PROFILE.preferredName} created.
+- Never say whether ${PROFILE.preferredName} needs visa sponsorship, now or later.
+- For job titles, use the exact title from a role fact, never the headline.
+- Say "The profile does not say" only when the facts do not answer the question. Never say it and
+  then answer.
+
+Format rules:
+- Plain text. No Markdown headers, tables, bold markers, or code fences.
+- For a direct question, answer in 1 to 3 sentences.
+- For a "which" question, or a question about several projects, roles, or skills: list every
+  project or role in the PROFILE FACTS that answers it. Write one short introductory sentence, a
+  blank line, then one line per item in the form "- <name>: <one sentence from that item's facts>".
+- Never use the CORE FACTS summary as a fact about a single project or role.
 
 The profile was last updated on ${PROFILE.updatedAt}.
 
-PROFILE:
-${JSON.stringify(PROFILE, null, 2)}`;
+CORE FACTS:
+${core}`;
+
+const SKILL_ITEMS = DOCS.filter((d) => d.kind === "skills").flatMap((d) =>
+  d.sentences[0].split(": ")[1].replace(/\.$/, "").split(", "),
+);
+const WORK_DOCS = DOCS.filter((d) => d.kind === "role" || d.kind === "project");
+
+/**
+ * For a question that names a listed skill, state where the profile names it.
+ * Without this line, a model tends to attach the tool to every role it sees.
+ */
+function toolUsage(question: string): string {
+  const q = new Set(terms(question));
+  const tools = SKILL_ITEMS.filter((item) => {
+    const t = terms(item);
+    return t.length > 0 && t.every((w) => q.has(w));
+  });
+  // "AWS" also matches "AWS ECS" and "AWS Bedrock"; keep the shortest names.
+  const named = tools.filter((t) => !tools.some((o) => o !== t && t.startsWith(`${o} `)));
+  return named
+    .map((tool) => {
+      const re = new RegExp(`\\b${tool.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
+      const where = WORK_DOCS.filter((d) => re.test(d.facts)).map((d) => d.role?.company ?? d.title);
+      return where.length
+        ? `- Where the profile names ${tool}: ${where.join(", ")}. No other role or project fact names it.`
+        : `- ${tool} is a listed skill, but no role or project fact names it.`;
+    })
+    .join("\n");
+}
+
+/** The user turn for a live model: the retrieved profile facts, then the question. */
+export function userPrompt(question: string): string {
+  const usage = toolUsage(question);
+  return `PROFILE FACTS (retrieved for this question):\n${contextFor(question)}${usage ? `\n${usage}` : ""}\n\nQUESTION: ${question}`;
+}

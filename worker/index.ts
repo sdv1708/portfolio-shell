@@ -7,11 +7,13 @@
 // Built and bundled by Wrangler (esbuild), separately from the Vite frontend.
 // It is intentionally excluded from the frontend tsconfig.
 
-import { SYSTEM_PROMPT } from "../src/system-prompt.ts";
+import { SYSTEM_PROMPT, userPrompt } from "../src/system-prompt.ts";
+import { policyAnswer } from "../src/faq.ts";
 
-// Small, active instruct model with enough context for the complete profile.
-// The previous Llama 3.1 8B model was retired by Cloudflare in May 2026.
-const MODEL = "@cf/meta/llama-3.2-3b-instruct";
+// Small, active instruct model. Each request carries only the profile facts that match the question.
+// GLM-4.7-Flash replaced Llama 3.2 3B, which gave weak answers. Thinking stays off,
+// so the stream holds only the answer text, in OpenAI form (choices[0].delta.content).
+const MODEL = "@cf/zai-org/glm-4.7-flash";
 
 interface Env {
   // Static Assets binding (configured in wrangler.jsonc).
@@ -63,13 +65,23 @@ async function handleChat(request: Request, env: Env): Promise<Response> {
     return new Response("empty message", { status: 400, headers: CORS });
   }
 
+  // Some questions get fixed text from the profile, never a model answer (see policyAnswer).
+  const fixed = policyAnswer(message);
+  if (fixed) {
+    return new Response(`data: ${JSON.stringify({ response: fixed })}\n\ndata: [DONE]\n\n`, {
+      headers: { "content-type": "text/event-stream", "cache-control": "no-cache", ...CORS },
+    });
+  }
+
   try {
     const stream = (await env.AI.run(MODEL, {
       stream: true,
-      max_tokens: 320,
+      max_completion_tokens: 512,
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false },
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: message },
+        { role: "user", content: userPrompt(message) },
       ],
     })) as ReadableStream;
 

@@ -9,8 +9,8 @@
 // is enabled explicitly via enableWebLLM() so a visitor never waits on a
 // multi-hundred-MB download they didn't ask for.
 
-import { SYSTEM_PROMPT } from "./system-prompt.ts";
-import { answerFromFaq } from "./faq.ts";
+import { SYSTEM_PROMPT, userPrompt } from "./system-prompt.ts";
+import { answerFromFaq, policyAnswer } from "./faq.ts";
 
 export type BackendKind = "gemini-nano" | "workers-ai" | "webllm" | "canned";
 
@@ -52,8 +52,8 @@ const BACKENDS: Record<BackendKind, BackendInfo> = {
   },
   "workers-ai": {
     kind: "workers-ai",
-    label: "ready. backend: Cloudflare Workers AI (Llama 3.2, edge)",
-    modelLabel: "Cloudflare Workers AI (Llama-3.2-3B-Instruct)",
+    label: "ready. backend: Cloudflare Workers AI (GLM-4.7-Flash, edge)",
+    modelLabel: "Cloudflare Workers AI (GLM-4.7-Flash)",
     titleTag: "workers ai",
   },
   webllm: {
@@ -76,6 +76,7 @@ interface PromptSession {
     input: string,
     options?: { signal: AbortSignal },
   ): AsyncIterable<string> | ReadableStream<string>;
+  clone?(options?: { signal?: AbortSignal }): Promise<PromptSession>;
 }
 interface LanguageModelStatic {
   create(opts?: unknown): Promise<PromptSession>;
@@ -248,8 +249,9 @@ export class LLM {
   // Stream a response, yielding incremental text deltas.
   async *stream(userText: string, signal?: AbortSignal): AsyncGenerator<string> {
     signal?.throwIfAborted();
-    if (this.backend.kind === "canned") {
-      yield answerFromFaq(userText);
+    const fixed = policyAnswer(userText);
+    if (this.backend.kind === "canned" || fixed) {
+      yield fixed ?? answerFromFaq(userText);
       return;
     }
 
@@ -289,7 +291,9 @@ export class LLM {
 
   private async *streamGemini(userText: string, signal: AbortSignal): AsyncGenerator<string> {
     if (!this.geminiSession) throw new Error("session not initialized");
-    const out = this.geminiSession.promptStreaming(userText, { signal });
+    // Each question runs on a copy of the base session, so earlier retrieved facts do not fill the small context window.
+    const session = this.geminiSession.clone ? await this.geminiSession.clone({ signal }) : this.geminiSession;
+    const out = session.promptStreaming(userPrompt(userText), { signal });
     let prev = "";
     for await (const chunk of asyncIterable(out)) {
       // The Prompt API has shipped both cumulative and delta streams; normalize.
@@ -336,7 +340,7 @@ export class LLM {
         max_tokens: 320,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: userText },
+          { role: "user", content: userPrompt(userText) },
         ],
       });
       for await (const chunk of completion) {
@@ -420,8 +424,13 @@ async function* parseSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<strin
         const payload = trimmed.slice(5).trim();
         if (payload === "[DONE]") return;
         try {
-          const json = JSON.parse(payload) as { response?: unknown };
-          if (typeof json.response === "string") yield json.response;
+          // GLM sends OpenAI-style deltas. Fixed answers from the Worker use `response`.
+          const json = JSON.parse(payload) as {
+            response?: unknown;
+            choices?: { delta?: { content?: unknown } }[];
+          };
+          const delta = json.choices?.[0]?.delta?.content ?? json.response;
+          if (typeof delta === "string" && delta) yield delta;
         } catch {
           /* Ignore malformed events. A wholly empty stream triggers fallback. */
         }

@@ -131,7 +131,7 @@ function cmdHelp(term: Terminal): void {
 function cmdWhoami(term: Terminal): void {
   term.println(
     `${PROFILE.fullName.toLowerCase()}. ${PROFILE.headline.toLowerCase()}. ` +
-      `${PROFILE.location.toLowerCase()}.`,
+      `${PROFILE.location}.`,
   );
 }
 

@@ -213,9 +213,10 @@ test("work facts distinguish IQVIA platform reach from extraction accuracy", () 
   assert.match(answerFromFaq("work experience at IQVIA"), /350K\+.*110\+.*55% to 95%/);
 });
 
-test("the alternate email reaches the canonical profile and LLM prompt", () => {
-  const alternateEmail = "reach.sdv1708@gmail.com";
+test("the primary email reaches the canonical profile and LLM prompt", () => {
+  const primaryEmail = "reach.sdv1708@gmail.com";
 
-  assert.ok(PROFILE.contacts.some((contact) => contact.value === alternateEmail));
-  assert.match(SYSTEM_PROMPT, new RegExp(alternateEmail.replace(".", "\\.")));
+  assert.ok(PROFILE.contacts.some((contact) => contact.value === primaryEmail));
+  assert.equal(PROFILE.contacts[0]?.value, primaryEmail);
+  assert.match(SYSTEM_PROMPT, new RegExp(primaryEmail.replace(".", "\\.")));
 });
