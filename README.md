@@ -68,8 +68,17 @@ npm run build      # tsc + vite build -> dist/
 ## Deploy (Cloudflare Workers)
 
 ```bash
-npm run deploy     # build + wrangler deploy
+npm run deploy     # build + deploy to both addresses
 ```
+
+The site has two addresses with the same content:
+
+- `https://portfolio-shell-etr.pages.dev/` (Cloudflare Pages, `pages/`). Share this one.
+  The Open Graph tags in `index.html` point to it.
+- `https://portfolio-shell.dvsanjay9.workers.dev/` (the Worker). LinkedIn cannot
+  connect to `workers.dev`, so a link to this address gets no preview there.
+
+`pages/functions/api/[[route]].ts` runs the Worker's API routes on Pages.
 
 The Worker serves `dist/` as Static Assets and adds `/api/chat` (Workers AI)
 and `/api/health`. The `AI` binding needs no secret — see `wrangler.jsonc`.
@@ -82,7 +91,7 @@ First deploy will prompt you to authenticate with Cloudflare.
 
 | Secret | Where to get it |
 | --- | --- |
-| `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com → My Profile → API Tokens → Create Token. Use the **Edit Cloudflare Workers** template, then add **Account → Workers AI → Read** so the `AI` binding deploys. |
+| `CLOUDFLARE_API_TOKEN` | dash.cloudflare.com → My Profile → API Tokens → Create Token. Use the **Edit Cloudflare Workers** template, then add **Account → Workers AI → Read** so the `AI` binding deploys. The token also needs **Account → Cloudflare Pages → Edit**. |
 | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → right sidebar **Account ID**. |
 
 After the secrets exist, the next push ships automatically. Trigger it by hand

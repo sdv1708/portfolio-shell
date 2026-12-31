@@ -405,7 +405,7 @@ export const PROFILE: Profile = {
     {
       name: "Portfolio Shell",
       repo: "github.com/sdv1708/portfolio-shell",
-      links: [{ label: "live portfolio", url: "https://portfolio-shell.dvsanjay9.workers.dev/", demo: true }],
+      links: [{ label: "live portfolio", url: "https://portfolio-shell-etr.pages.dev/", demo: true }],
       status: "featured",
       role: "Creator",
       technologies: [
