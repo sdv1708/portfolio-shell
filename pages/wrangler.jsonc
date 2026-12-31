@@ -1,0 +1,10 @@
+{
+  // Cloudflare Pages copy of the site. LinkedIn cannot connect to workers.dev, so shared links use this address.
+  // Pages rejects a config file that has "main", so this one is separate from ../wrangler.jsonc.
+  "name": "portfolio-shell",
+  "compatibility_date": "2025-01-01",
+  "pages_build_output_dir": "../dist",
+  "ai": {
+    "binding": "AI"
+  }
+}
